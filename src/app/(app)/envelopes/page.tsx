@@ -18,7 +18,17 @@ import {
   getProfile,
   type EnvelopeSpend,
 } from "@/lib/queries"
+import type { EnvelopeMainCategory } from "@/lib/supabase/types"
 import { cn } from "@/lib/utils"
+
+const MAIN_CATEGORY_ORDER: { value: EnvelopeMainCategory; label: string }[] = [
+  { value: "income", label: "Income" },
+  { value: "spending", label: "Spending" },
+  { value: "bills", label: "Bills" },
+  { value: "savings", label: "Savings" },
+  { value: "debt", label: "Debt" },
+  { value: "investments", label: "Investments" },
+]
 
 export default async function EnvelopesPage() {
   const [envelopes, profile] = await Promise.all([
@@ -75,16 +85,47 @@ export default async function EnvelopesPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {envelopes.map((envelope) => (
-            <EnvelopeCard
-              key={envelope.id}
-              envelope={envelope}
-              envelopes={envelopes.filter((e) => e.id !== envelope.id)}
-              code={code}
-              decimals={decimals}
-            />
-          ))}
+        <div className="space-y-8">
+          {MAIN_CATEGORY_ORDER.map(({ value, label }) => {
+            const group = envelopes.filter((e) => e.main_category === value)
+            if (group.length === 0) return null
+
+            const limitTotal = group.reduce(
+              (sum, e) => sum + e.monthly_limit_minor,
+              0,
+            )
+            const spentTotal = group.reduce((sum, e) => sum + e.spent_minor, 0)
+
+            return (
+              <section key={value} className="space-y-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b pb-2">
+                  <div className="flex items-baseline gap-2">
+                    <h2 className="text-lg font-semibold tracking-tight">
+                      {label}
+                    </h2>
+                    <span className="text-muted-foreground text-sm">
+                      {group.length}
+                    </span>
+                  </div>
+                  <span className="text-muted-foreground text-sm tabular-nums">
+                    {formatMoney(spentTotal, code, decimals)} of{" "}
+                    {formatMoney(limitTotal, code, decimals)}
+                  </span>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {group.map((envelope) => (
+                    <EnvelopeCard
+                      key={envelope.id}
+                      envelope={envelope}
+                      envelopes={envelopes.filter((e) => e.id !== envelope.id)}
+                      code={code}
+                      decimals={decimals}
+                    />
+                  ))}
+                </div>
+              </section>
+            )
+          })}
         </div>
       )}
     </div>

@@ -4,8 +4,23 @@ import { revalidatePath } from "next/cache"
 
 import { parseAmountToMinor } from "@/lib/money"
 import { getProfile, requireUser } from "@/lib/queries"
+import type { EnvelopeMainCategory } from "@/lib/supabase/types"
 
 const ALLOWED_COLORS = ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"]
+const MAIN_CATEGORIES: EnvelopeMainCategory[] = [
+  "income",
+  "spending",
+  "bills",
+  "savings",
+  "debt",
+  "investments",
+]
+
+function parseMainCategory(value: string): EnvelopeMainCategory {
+  return MAIN_CATEGORIES.includes(value as EnvelopeMainCategory)
+    ? (value as EnvelopeMainCategory)
+    : "spending"
+}
 
 export async function createEnvelope(formData: FormData) {
   const { supabase, user } = await requireUser()
@@ -19,6 +34,9 @@ export async function createEnvelope(formData: FormData) {
   const color = ALLOWED_COLORS.includes(colorRaw) ? colorRaw : null
   const emoticonRaw = String(formData.get("emoticon") ?? "").trim()
   const emoticon = emoticonRaw.length > 0 ? emoticonRaw : null
+  const main_category = parseMainCategory(
+    String(formData.get("mainCategory") ?? "spending"),
+  )
 
   if (name.length < 2)
     throw new Error("Name must be at least 2 characters.")
@@ -30,6 +48,7 @@ export async function createEnvelope(formData: FormData) {
   const { error } = await supabase.from("envelopes").insert({
     user_id: user.id,
     name,
+    main_category,
     monthly_limit_minor,
     rollover,
     color,
@@ -53,6 +72,9 @@ export async function updateEnvelope(id: string, formData: FormData) {
   const color = ALLOWED_COLORS.includes(colorRaw) ? colorRaw : null
   const emoticonRaw = String(formData.get("emoticon") ?? "").trim()
   const emoticon = emoticonRaw.length > 0 ? emoticonRaw : null
+  const main_category = parseMainCategory(
+    String(formData.get("mainCategory") ?? "spending"),
+  )
 
   if (name.length < 2)
     throw new Error("Name must be at least 2 characters.")
@@ -63,7 +85,7 @@ export async function updateEnvelope(id: string, formData: FormData) {
 
   const { error } = await supabase
     .from("envelopes")
-    .update({ name, monthly_limit_minor, rollover, color, emoticon })
+    .update({ name, main_category, monthly_limit_minor, rollover, color, emoticon })
     .eq("id", id)
   if (error) throw new Error(error.message)
 

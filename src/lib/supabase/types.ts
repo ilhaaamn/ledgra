@@ -1,6 +1,13 @@
 export type TransactionType = "income" | "expense"
 export type TransactionSource = "manual" | "receipt"
 export type WalletKind = "cash" | "bank" | "credit_card"
+export type EnvelopeMainCategory =
+  | "income"
+  | "spending"
+  | "bills"
+  | "savings"
+  | "debt"
+  | "investments"
 export type ReceiptStatus =
   | "pending"
   | "processing"
@@ -28,6 +35,7 @@ export type Envelope = {
   id: string
   user_id: string
   name: string
+  main_category: EnvelopeMainCategory
   monthly_limit_minor: number
   rollover: boolean
   color: string | null
@@ -124,6 +132,7 @@ export type Database = {
       transaction_source: TransactionSource
       receipt_status: ReceiptStatus
       wallet_kind: WalletKind
+      envelope_main_category: EnvelopeMainCategory
     }
     CompositeTypes: Record<string, never>
   }

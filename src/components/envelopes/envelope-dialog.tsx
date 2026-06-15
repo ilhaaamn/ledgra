@@ -43,6 +43,15 @@ import type { Envelope } from "@/lib/supabase/types"
 
 const NONE_COLOR = "none"
 
+const MAIN_CATEGORIES = [
+  { value: "income", label: "Income" },
+  { value: "spending", label: "Spending" },
+  { value: "bills", label: "Bills" },
+  { value: "savings", label: "Savings" },
+  { value: "debt", label: "Debt" },
+  { value: "investments", label: "Investments" },
+] as const
+
 const COLOR_OPTIONS = [
   { value: "chart-1", label: "Sage", var: "var(--chart-1)" },
   { value: "chart-2", label: "Ocean", var: "var(--chart-2)" },
@@ -94,6 +103,14 @@ const ALL_EMOJIS = EMOJI_GROUPS.flatMap((g) => g.emojis)
 
 const schema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
+  mainCategory: z.enum([
+    "income",
+    "spending",
+    "bills",
+    "savings",
+    "debt",
+    "investments",
+  ]),
   monthlyLimit: z
     .string()
     .min(1, "Enter a monthly limit.")
@@ -128,6 +145,7 @@ export function EnvelopeDialog({
     resolver: zodResolver(schema),
     defaultValues: {
       name: envelope?.name ?? "",
+      mainCategory: envelope?.main_category ?? "spending",
       monthlyLimit: envelope
         ? String(fromMinor(envelope.monthly_limit_minor, decimals))
         : "",
@@ -143,6 +161,7 @@ export function EnvelopeDialog({
     if (next && mode === "edit" && envelope) {
       form.reset({
         name: envelope.name,
+        mainCategory: envelope.main_category,
         monthlyLimit: String(fromMinor(envelope.monthly_limit_minor, decimals)),
         rollover: envelope.rollover,
         color: envelope.color ?? NONE_COLOR,
@@ -156,6 +175,7 @@ export function EnvelopeDialog({
     startTransition(async () => {
       const fd = new FormData()
       fd.set("name", values.name)
+      fd.set("mainCategory", values.mainCategory)
       fd.set("monthlyLimit", String(values.monthlyLimit))
       fd.set("rollover", String(values.rollover))
       fd.set("color", values.color)
@@ -202,6 +222,34 @@ export function EnvelopeDialog({
                   <FormControl>
                     <Input placeholder="e.g. Groceries" {...field} />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="mainCategory"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Main category</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {MAIN_CATEGORIES.map((c) => (
+                        <SelectItem key={c.value} value={c.value}>
+                          {c.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>
+                    The budgeting bucket this envelope belongs to.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

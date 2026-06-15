@@ -1,0 +1,84 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+
+import { parseAmountToMinor } from "@/lib/money"
+import { getProfile, requireUser } from "@/lib/queries"
+
+const ALLOWED_COLORS = ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"]
+
+export async function createEnvelope(formData: FormData) {
+  const { supabase, user } = await requireUser()
+  const profile = await getProfile()
+  const decimals = profile.currency_decimals
+
+  const name = String(formData.get("name") ?? "").trim()
+  const monthlyLimitRaw = String(formData.get("monthlyLimit") ?? "0")
+  const rollover = formData.get("rollover") === "true"
+  const colorRaw = String(formData.get("color") ?? "").trim()
+  const color = ALLOWED_COLORS.includes(colorRaw) ? colorRaw : null
+
+  if (name.length < 2)
+    throw new Error("Name must be at least 2 characters.")
+
+  const monthly_limit_minor = parseAmountToMinor(monthlyLimitRaw, decimals)
+  if (monthly_limit_minor <= 0)
+    throw new Error("Monthly limit must be greater than zero.")
+
+  const { error } = await supabase.from("envelopes").insert({
+    user_id: user.id,
+    name,
+    monthly_limit_minor,
+    rollover,
+    color,
+  })
+  if (error) throw new Error(error.message)
+
+  revalidatePath("/envelopes")
+  revalidatePath("/dashboard")
+}
+
+export async function updateEnvelope(id: string, formData: FormData) {
+  const { supabase } = await requireUser()
+  const profile = await getProfile()
+  const decimals = profile.currency_decimals
+
+  const name = String(formData.get("name") ?? "").trim()
+  const monthlyLimitRaw = String(formData.get("monthlyLimit") ?? "0")
+  const rollover = formData.get("rollover") === "true"
+  const colorRaw = String(formData.get("color") ?? "").trim()
+  const color = ALLOWED_COLORS.includes(colorRaw) ? colorRaw : null
+
+  if (name.length < 2)
+    throw new Error("Name must be at least 2 characters.")
+
+  const monthly_limit_minor = parseAmountToMinor(monthlyLimitRaw, decimals)
+  if (monthly_limit_minor <= 0)
+    throw new Error("Monthly limit must be greater than zero.")
+
+  const { error } = await supabase
+    .from("envelopes")
+    .update({ name, monthly_limit_minor, rollover, color })
+    .eq("id", id)
+  if (error) throw new Error(error.message)
+
+  revalidatePath("/envelopes")
+  revalidatePath("/dashboard")
+}
+
+export async function deleteEnvelope(id: string, reassignToId: string | null) {
+  const { supabase } = await requireUser()
+
+  const target = reassignToId ?? null
+  const { error: txError } = await supabase
+    .from("transactions")
+    .update({ envelope_id: target })
+    .eq("envelope_id", id)
+  if (txError) throw new Error(txError.message)
+
+  const { error } = await supabase.from("envelopes").delete().eq("id", id)
+  if (error) throw new Error(error.message)
+
+  revalidatePath("/envelopes")
+  revalidatePath("/dashboard")
+}

@@ -1,0 +1,321 @@
+"use client"
+
+import { useState, useTransition } from "react"
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { Plus } from "lucide-react"
+import { z } from "zod"
+import { toast } from "sonner"
+
+import { createTransaction } from "@/app/(app)/transactions/actions"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form"
+import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
+import type { Envelope, Wallet } from "@/lib/supabase/types"
+
+const NONE_ENVELOPE = "none"
+const NONE_WALLET = "none"
+
+const schema = z.object({
+  type: z.enum(["income", "expense"]),
+  amount: z
+    .string()
+    .min(1, "Amount is required")
+    .refine((v) => {
+      const n = Number(v)
+      return !Number.isNaN(n) && n > 0
+    }, "Enter an amount greater than zero"),
+  merchant: z.string(),
+  envelope_id: z.string(),
+  wallet_id: z.string(),
+  occurred_at: z.string().min(1, "Pick a date"),
+  note: z.string(),
+})
+
+type Values = z.infer<typeof schema>
+
+function todayInputValue() {
+  const d = new Date()
+  const m = String(d.getMonth() + 1).padStart(2, "0")
+  const day = String(d.getDate()).padStart(2, "0")
+  return `${d.getFullYear()}-${m}-${day}`
+}
+
+export function TransactionDialog({
+  envelopes,
+  wallets,
+  decimals,
+  currencyCode,
+  trigger,
+}: {
+  envelopes: Envelope[]
+  wallets: Wallet[]
+  decimals: number
+  currencyCode: string
+  trigger: React.ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const [pending, startTransition] = useTransition()
+
+  const form = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      type: "expense",
+      amount: "",
+      merchant: "",
+      envelope_id: NONE_ENVELOPE,
+      wallet_id: NONE_WALLET,
+      occurred_at: todayInputValue(),
+      note: "",
+    },
+  })
+
+  const step = (10 ** -decimals).toFixed(decimals)
+
+  function onSubmit(values: Values) {
+    startTransition(async () => {
+      const fd = new FormData()
+      fd.set("type", values.type)
+      fd.set("amount", values.amount)
+      fd.set("merchant", values.merchant)
+      fd.set(
+        "envelope_id",
+        values.envelope_id === NONE_ENVELOPE ? "" : values.envelope_id,
+      )
+      fd.set(
+        "wallet_id",
+        values.wallet_id === NONE_WALLET ? "" : values.wallet_id,
+      )
+      fd.set("occurred_at", values.occurred_at)
+      fd.set("note", values.note)
+      try {
+        await createTransaction(fd)
+        toast.success("Transaction added")
+        form.reset()
+        setOpen(false)
+      } catch {
+        toast.error("Could not save transaction")
+      }
+    })
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Add transaction</DialogTitle>
+          <DialogDescription>
+            Record a manual income or expense in {currencyCode}.
+          </DialogDescription>
+        </DialogHeader>
+        <Form {...form}>
+          <form
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="grid gap-4 overflow-y-auto"
+          >
+            <div className="grid grid-cols-2 gap-3">
+              <FormField
+                control={form.control}
+                name="type"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Type</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="expense">Expense</SelectItem>
+                        <SelectItem value="income">Income</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="amount"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Amount ({currencyCode})</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        inputMode="decimal"
+                        step={step}
+                        placeholder="0.00"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <FormField
+              control={form.control}
+              name="merchant"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Merchant</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g. Whole Foods" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <div className="grid grid-cols-2 gap-3">
+              <FormField
+                control={form.control}
+                name="envelope_id"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Envelope</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value={NONE_ENVELOPE}>
+                          Uncategorized
+                        </SelectItem>
+                        {envelopes.map((e) => (
+                          <SelectItem key={e.id} value={e.id}>
+                            {e.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="occurred_at"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Date</FormLabel>
+                    <FormControl>
+                      <Input type="date" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <FormField
+              control={form.control}
+              name="wallet_id"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Wallet</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value={NONE_WALLET}>No wallet</SelectItem>
+                      {wallets.map((w) => (
+                        <SelectItem key={w.id} value={w.id}>
+                          {w.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="note"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Note</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder="Optional details…"
+                      className="resize-none"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <DialogFooter>
+              <Button type="submit" disabled={pending}>
+                {pending ? "Saving…" : "Save transaction"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function TransactionDialogButton({
+  envelopes,
+  wallets,
+  decimals,
+  currencyCode,
+}: {
+  envelopes: Envelope[]
+  wallets: Wallet[]
+  decimals: number
+  currencyCode: string
+}) {
+  return (
+    <TransactionDialog
+      envelopes={envelopes}
+      wallets={wallets}
+      decimals={decimals}
+      currencyCode={currencyCode}
+      trigger={
+        <Button size="sm">
+          <Plus /> Add transaction
+        </Button>
+      }
+    />
+  )
+}

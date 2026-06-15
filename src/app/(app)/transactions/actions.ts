@@ -1,0 +1,47 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+
+import { parseAmountToMinor } from "@/lib/money"
+import { getProfile, requireUser } from "@/lib/queries"
+import type { TransactionType } from "@/lib/supabase/types"
+
+export async function createTransaction(formData: FormData) {
+  const { supabase, user } = await requireUser()
+  const profile = await getProfile()
+  const decimals = profile.currency_decimals
+
+  const type = String(formData.get("type") ?? "expense") as TransactionType
+  const amountRaw = String(formData.get("amount") ?? "0")
+  const amount_minor = parseAmountToMinor(amountRaw, decimals)
+
+  const merchant = String(formData.get("merchant") ?? "").trim() || null
+  const note = String(formData.get("note") ?? "").trim() || null
+
+  const envelopeRaw = String(formData.get("envelope_id") ?? "").trim()
+  const envelope_id = envelopeRaw || null
+
+  const walletRaw = String(formData.get("wallet_id") ?? "").trim()
+  const wallet_id = walletRaw || null
+
+  const occurredRaw = String(formData.get("occurred_at") ?? "").trim()
+  const occurred_at = occurredRaw
+    ? new Date(occurredRaw).toISOString()
+    : new Date().toISOString()
+
+  await supabase.from("transactions").insert({
+    user_id: user.id,
+    type,
+    amount_minor,
+    merchant,
+    note,
+    envelope_id,
+    wallet_id,
+    occurred_at,
+    source: "manual",
+  })
+
+  revalidatePath("/transactions")
+  revalidatePath("/dashboard")
+  revalidatePath("/wallets")
+}

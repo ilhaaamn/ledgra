@@ -1,0 +1,178 @@
+import { Pencil, Plus, Trash2, Wallet } from "lucide-react"
+
+import { DeleteEnvelopeDialog } from "@/components/envelopes/delete-envelope-dialog"
+import { EnvelopeDialog } from "@/components/envelopes/envelope-dialog"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import { Progress } from "@/components/ui/progress"
+import { formatMoney } from "@/lib/money"
+import {
+  getEnvelopesWithSpend,
+  getProfile,
+  type EnvelopeSpend,
+} from "@/lib/queries"
+import { cn } from "@/lib/utils"
+
+export default async function EnvelopesPage() {
+  const [envelopes, profile] = await Promise.all([
+    getEnvelopesWithSpend(),
+    getProfile(),
+  ])
+
+  const code = profile.default_currency
+  const decimals = profile.currency_decimals
+
+  return (
+    <div className="mx-auto w-full max-w-3xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-gradient-brand text-3xl font-bold tracking-tight">Envelopes</h1>
+          <p className="text-muted-foreground text-sm">
+            Budget categories for monthly spending.
+          </p>
+        </div>
+        <EnvelopeDialog
+          mode="create"
+          decimals={decimals}
+          currencyCode={code}
+          trigger={
+            <Button size="lg">
+              <Plus /> New envelope
+            </Button>
+          }
+        />
+      </div>
+
+      {envelopes.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+            <div className="bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-full">
+              <Wallet className="size-6" />
+            </div>
+            <div className="space-y-1">
+              <p className="font-medium">No envelopes yet</p>
+              <p className="text-muted-foreground text-sm">
+                Create envelopes to set monthly spending limits per category.
+              </p>
+            </div>
+            <EnvelopeDialog
+              mode="create"
+              decimals={decimals}
+              currencyCode={code}
+              trigger={
+                <Button size="lg" className="mt-1">
+                  <Plus /> Create your first envelope
+                </Button>
+              }
+            />
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {envelopes.map((envelope) => (
+            <EnvelopeCard
+              key={envelope.id}
+              envelope={envelope}
+              envelopes={envelopes.filter((e) => e.id !== envelope.id)}
+              code={code}
+              decimals={decimals}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function EnvelopeCard({
+  envelope,
+  envelopes,
+  code,
+  decimals,
+}: {
+  envelope: EnvelopeSpend
+  envelopes: EnvelopeSpend[]
+  code: string
+  decimals: number
+}) {
+  const { name, monthly_limit_minor, spent_minor, rollover, color } = envelope
+  const over = monthly_limit_minor > 0 && spent_minor > monthly_limit_minor
+  const pct =
+    monthly_limit_minor > 0
+      ? Math.min(100, Math.round((spent_minor / monthly_limit_minor) * 100))
+      : 0
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          {color ? (
+            <span
+              className="size-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: `var(--${color})` }}
+            />
+          ) : null}
+          <span className="truncate">{name}</span>
+          {rollover ? (
+            <Badge variant="secondary" className="shrink-0">
+              Rollover
+            </Badge>
+          ) : null}
+        </CardTitle>
+        <CardAction>
+          <div className="flex gap-0.5">
+            <EnvelopeDialog
+              mode="edit"
+              envelope={envelope}
+              decimals={decimals}
+              currencyCode={code}
+              trigger={
+                <Button variant="ghost" size="icon-sm">
+                  <Pencil />
+                  <span className="sr-only">Edit</span>
+                </Button>
+              }
+            />
+            <DeleteEnvelopeDialog
+              envelope={envelope}
+              envelopes={envelopes}
+              hasTransactions={spent_minor > 0}
+              trigger={
+                <Button variant="ghost" size="icon-sm">
+                  <Trash2 />
+                  <span className="sr-only">Delete</span>
+                </Button>
+              }
+            />
+          </div>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <span
+            className={cn(
+              "text-sm font-medium tabular-nums",
+              over && "text-destructive",
+            )}
+          >
+            {formatMoney(spent_minor, code, decimals)}
+          </span>
+          <span className="text-muted-foreground text-sm tabular-nums">
+            of {formatMoney(monthly_limit_minor, code, decimals)}
+          </span>
+        </div>
+        <Progress
+          value={pct}
+          className={cn(over && "[&>div]:bg-destructive")}
+        />
+      </CardContent>
+    </Card>
+  )
+}

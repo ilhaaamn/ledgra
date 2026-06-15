@@ -1,0 +1,254 @@
+"use client"
+
+import { useState, useTransition } from "react"
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { z } from "zod"
+import { toast } from "sonner"
+
+import { createEnvelope, updateEnvelope } from "@/app/(app)/envelopes/actions"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form"
+import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
+import { fromMinor } from "@/lib/money"
+import type { Envelope } from "@/lib/supabase/types"
+
+const NONE_COLOR = "none"
+
+const COLOR_OPTIONS = [
+  { value: "chart-1", label: "Sage", var: "var(--chart-1)" },
+  { value: "chart-2", label: "Ocean", var: "var(--chart-2)" },
+  { value: "chart-3", label: "Amber", var: "var(--chart-3)" },
+  { value: "chart-4", label: "Ember", var: "var(--chart-4)" },
+  { value: "chart-5", label: "Iris", var: "var(--chart-5)" },
+] as const
+
+const schema = z.object({
+  name: z.string().min(2, "Name must be at least 2 characters."),
+  monthlyLimit: z
+    .string()
+    .min(1, "Enter a monthly limit.")
+    .refine((v) => {
+      const n = Number(v)
+      return !Number.isNaN(n) && n > 0
+    }, "Monthly limit must be greater than zero."),
+  rollover: z.boolean(),
+  color: z.string(),
+})
+
+type Values = z.infer<typeof schema>
+
+export function EnvelopeDialog({
+  mode,
+  envelope,
+  decimals,
+  currencyCode,
+  trigger,
+}: {
+  mode: "create" | "edit"
+  envelope?: Envelope
+  decimals: number
+  currencyCode: string
+  trigger: React.ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const [pending, startTransition] = useTransition()
+
+  const form = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      name: envelope?.name ?? "",
+      monthlyLimit: envelope
+        ? String(fromMinor(envelope.monthly_limit_minor, decimals))
+        : "",
+      rollover: envelope?.rollover ?? false,
+      color: envelope?.color ?? NONE_COLOR,
+    },
+  })
+
+  const step = (10 ** -decimals).toFixed(decimals)
+
+  function handleOpenChange(next: boolean) {
+    if (next && mode === "edit" && envelope) {
+      form.reset({
+        name: envelope.name,
+        monthlyLimit: String(fromMinor(envelope.monthly_limit_minor, decimals)),
+        rollover: envelope.rollover,
+        color: envelope.color ?? NONE_COLOR,
+      })
+    }
+    setOpen(next)
+  }
+
+  function onSubmit(values: Values) {
+    startTransition(async () => {
+      const fd = new FormData()
+      fd.set("name", values.name)
+      fd.set("monthlyLimit", String(values.monthlyLimit))
+      fd.set("rollover", String(values.rollover))
+      fd.set("color", values.color)
+      try {
+        if (mode === "create") {
+          await createEnvelope(fd)
+          toast.success("Envelope created")
+          form.reset()
+        } else if (envelope) {
+          await updateEnvelope(envelope.id, fd)
+          toast.success("Envelope updated")
+        }
+        setOpen(false)
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Could not save envelope")
+      }
+    })
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>
+            {mode === "create" ? "New envelope" : "Edit envelope"}
+          </DialogTitle>
+          <DialogDescription>
+            Set a monthly spending limit for a category, in {currencyCode}.
+          </DialogDescription>
+        </DialogHeader>
+        <Form {...form}>
+          <form
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="grid gap-4 overflow-y-auto"
+          >
+            <FormField
+              control={form.control}
+              name="name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Name</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g. Groceries" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <div className="grid grid-cols-2 gap-3">
+              <FormField
+                control={form.control}
+                name="monthlyLimit"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Monthly limit ({currencyCode})</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        inputMode="decimal"
+                        step={step}
+                        min="0"
+                        placeholder="0"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="color"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Color</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value={NONE_COLOR}>No color</SelectItem>
+                        {COLOR_OPTIONS.map((c) => (
+                          <SelectItem key={c.value} value={c.value}>
+                            <span className="inline-flex items-center gap-2">
+                              <span
+                                className="inline-block size-2.5 rounded-full"
+                                style={{ backgroundColor: c.var }}
+                              />
+                              {c.label}
+                            </span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <FormField
+              control={form.control}
+              name="rollover"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-center justify-between gap-3 rounded-lg border p-3">
+                  <div className="space-y-0.5">
+                    <FormLabel>Rollover</FormLabel>
+                    <FormDescription>
+                      Carry unused budget into the next month.
+                    </FormDescription>
+                  </div>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+
+            <DialogFooter>
+              <Button type="submit" disabled={pending}>
+                {pending
+                  ? mode === "create"
+                    ? "Creating…"
+                    : "Saving…"
+                  : mode === "create"
+                    ? "Create envelope"
+                    : "Save changes"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  )
+}

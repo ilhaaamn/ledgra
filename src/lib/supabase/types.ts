@@ -1,0 +1,129 @@
+export type TransactionType = "income" | "expense"
+export type TransactionSource = "manual" | "receipt"
+export type WalletKind = "cash" | "bank" | "credit_card"
+export type ReceiptStatus =
+  | "pending"
+  | "processing"
+  | "done"
+  | "error"
+  | "approved"
+
+export type ReceiptLineItem = {
+  description: string
+  quantity?: number
+  amount_minor: number
+}
+
+export type Profile = {
+  id: string
+  display_name: string | null
+  default_currency: string
+  currency_decimals: number
+  timezone: string
+  created_at: string
+  updated_at: string
+}
+
+export type Envelope = {
+  id: string
+  user_id: string
+  name: string
+  monthly_limit_minor: number
+  rollover: boolean
+  color: string | null
+  created_at: string
+  archived_at: string | null
+}
+
+export type Wallet = {
+  id: string
+  user_id: string
+  name: string
+  kind: WalletKind
+  color: string | null
+  balance_minor: number
+  credit_limit_minor: number
+  statement_day: number | null
+  due_day: number | null
+  created_at: string
+  updated_at: string
+  archived_at: string | null
+}
+
+export type Transaction = {
+  id: string
+  user_id: string
+  envelope_id: string | null
+  wallet_id: string | null
+  type: TransactionType
+  amount_minor: number
+  merchant: string | null
+  note: string | null
+  occurred_at: string
+  source: TransactionSource
+  receipt_id: string | null
+  created_at: string
+}
+
+export type Receipt = {
+  id: string
+  user_id: string
+  storage_path: string
+  status: ReceiptStatus
+  merchant: string | null
+  total_minor: number | null
+  tax_minor: number | null
+  purchased_at: string | null
+  line_items: ReceiptLineItem[]
+  suggested_envelope_id: string | null
+  raw_ai: unknown | null
+  error: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type Asset = {
+  id: string
+  user_id: string
+  name: string
+  kind: string
+  quantity: number
+  unit_weight_grams: number
+  unit_value_minor: number
+  note: string | null
+  created_at: string
+  updated_at: string
+}
+
+type Row<T> = T
+type Insert<T> = Partial<T>
+type Update<T> = Partial<T>
+
+type TableDef<T> = {
+  Row: Row<T>
+  Insert: Insert<T>
+  Update: Update<T>
+  Relationships: []
+}
+
+export type Database = {
+  public: {
+    Tables: {
+      profiles: TableDef<Profile>
+      envelopes: TableDef<Envelope>
+      wallets: TableDef<Wallet>
+      transactions: TableDef<Transaction>
+      receipts: TableDef<Receipt>
+      assets: TableDef<Asset>
+    }
+    Views: Record<string, never>
+    Functions: Record<string, never>
+    Enums: {
+      transaction_type: TransactionType
+      transaction_source: TransactionSource
+      receipt_status: ReceiptStatus
+      wallet_kind: WalletKind
+    }
+    CompositeTypes: Record<string, never>
+  }
+}

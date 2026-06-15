@@ -1,0 +1,228 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts"
+import { createClient } from "jsr:@supabase/supabase-js@2"
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+}
+
+type StorageRecord = {
+  name: string
+  bucket_id: string
+  owner: string | null
+}
+
+type WebhookPayload = {
+  type: "INSERT" | "UPDATE" | "DELETE"
+  record: StorageRecord
+}
+
+type DirectPayload = { receipt_id: string }
+
+const SUMOPOD_BASE_URL =
+  Deno.env.get("SUMOPOD_BASE_URL") ?? "https://ai.sumopod.com/v1"
+const SUMOPOD_MODEL = Deno.env.get("SUMOPOD_VISION_MODEL") ?? "gpt-4.1-mini"
+
+const EXTRACTION_PROMPT = `You are a receipt parser. Extract structured data from the receipt image.
+Return ONLY a JSON object with this exact shape:
+{
+  "merchant": string|null,
+  "purchased_at": string|null (ISO 8601 if a date/time is visible, else null),
+  "currency": string|null,
+  "total": number|null (grand total as a decimal number),
+  "tax": number|null (tax amount as a decimal number, else null),
+  "line_items": [{ "description": string, "quantity": number|null, "amount": number }]
+}
+Use decimal numbers (e.g. 12.500). Do not invent values that are not visible.`
+
+function admin() {
+  return createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  )
+}
+
+async function resolveReceiptId(
+  supabase: ReturnType<typeof admin>,
+  payload: WebhookPayload | DirectPayload,
+): Promise<string | null> {
+  if ("receipt_id" in payload) return payload.receipt_id
+  if (payload.record?.bucket_id !== "receipts") return null
+  const { data } = await supabase
+    .from("receipts")
+    .select("id")
+    .eq("storage_path", payload.record.name)
+    .maybeSingle()
+  return data?.id ?? null
+}
+
+function toMinor(value: number | null, decimals: number): number | null {
+  if (value === null || Number.isNaN(value)) return null
+  return Math.round(value * 10 ** decimals)
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders })
+  }
+
+  const supabase = admin()
+  let receiptId: string | null = null
+
+  try {
+    const payload = (await req.json()) as WebhookPayload | DirectPayload
+    receiptId = await resolveReceiptId(supabase, payload)
+    if (!receiptId) {
+      return new Response(JSON.stringify({ skipped: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      })
+    }
+
+    const { data: receipt } = await supabase
+      .from("receipts")
+      .select("id, user_id, storage_path")
+      .eq("id", receiptId)
+      .single()
+
+    await supabase
+      .from("receipts")
+      .update({ status: "processing" })
+      .eq("id", receiptId)
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("currency_decimals")
+      .eq("id", receipt.user_id)
+      .maybeSingle()
+    const decimals = profile?.currency_decimals ?? 3
+
+    const { data: signed } = await supabase.storage
+      .from("receipts")
+      .createSignedUrl(receipt.storage_path, 120)
+    if (!signed?.signedUrl) throw new Error("Could not sign receipt URL")
+
+    const aiRes = await fetch(`${SUMOPOD_BASE_URL}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${Deno.env.get("SUMOPOD_API_KEY")}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: SUMOPOD_MODEL,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: EXTRACTION_PROMPT },
+          {
+            role: "user",
+            content: [
+              { type: "text", text: "Extract this receipt." },
+              { type: "image_url", image_url: { url: signed.signedUrl } },
+            ],
+          },
+        ],
+      }),
+    })
+
+    if (!aiRes.ok) {
+      throw new Error(`SumoPod error ${aiRes.status}: ${await aiRes.text()}`)
+    }
+
+    const completion = await aiRes.json()
+    const content = completion.choices?.[0]?.message?.content ?? "{}"
+    const parsed = JSON.parse(content)
+
+    const lineItems = Array.isArray(parsed.line_items)
+      ? parsed.line_items.map((li: Record<string, unknown>) => ({
+          description: String(li.description ?? ""),
+          quantity:
+            typeof li.quantity === "number" ? li.quantity : undefined,
+          amount_minor: toMinor(Number(li.amount ?? 0), decimals) ?? 0,
+        }))
+      : []
+
+    const { data: envelopes } = await supabase
+      .from("envelopes")
+      .select("id, name")
+      .eq("user_id", receipt.user_id)
+      .is("archived_at", null)
+
+    const suggestedEnvelopeId = await suggestEnvelope(
+      parsed.merchant ?? "",
+      lineItems.map((l: { description: string }) => l.description).join(", "),
+      envelopes ?? [],
+    )
+
+    await supabase
+      .from("receipts")
+      .update({
+        status: "done",
+        merchant: parsed.merchant ?? null,
+        total_minor: toMinor(parsed.total ?? null, decimals),
+        tax_minor: toMinor(parsed.tax ?? null, decimals),
+        purchased_at: parsed.purchased_at ?? null,
+        line_items: lineItems,
+        suggested_envelope_id: suggestedEnvelopeId,
+        raw_ai: parsed,
+        error: null,
+      })
+      .eq("id", receiptId)
+
+    return new Response(JSON.stringify({ ok: true, receipt_id: receiptId }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    })
+  } catch (err) {
+    if (receiptId) {
+      await supabase
+        .from("receipts")
+        .update({ status: "error", error: String(err) })
+        .eq("id", receiptId)
+    }
+    return new Response(JSON.stringify({ error: String(err) }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    })
+  }
+})
+
+async function suggestEnvelope(
+  merchant: string,
+  items: string,
+  envelopes: { id: string; name: string }[],
+): Promise<string | null> {
+  if (envelopes.length === 0) return null
+  try {
+    const res = await fetch(`${SUMOPOD_BASE_URL}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${Deno.env.get("SUMOPOD_API_KEY")}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: SUMOPOD_MODEL,
+        response_format: { type: "json_object" },
+        messages: [
+          {
+            role: "system",
+            content:
+              'Pick the single best matching budget category id for a purchase. Return JSON {"id": string|null}. Only use an id from the provided list.',
+          },
+          {
+            role: "user",
+            content: `Merchant: ${merchant}\nItems: ${items}\nCategories: ${JSON.stringify(
+              envelopes,
+            )}`,
+          },
+        ],
+      }),
+    })
+    if (!res.ok) return null
+    const data = await res.json()
+    const parsed = JSON.parse(data.choices?.[0]?.message?.content ?? "{}")
+    const id = parsed.id
+    return envelopes.some((e) => e.id === id) ? id : null
+  } catch {
+    return null
+  }
+}

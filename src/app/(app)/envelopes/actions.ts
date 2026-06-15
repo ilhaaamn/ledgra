@@ -17,6 +17,8 @@ export async function createEnvelope(formData: FormData) {
   const rollover = formData.get("rollover") === "true"
   const colorRaw = String(formData.get("color") ?? "").trim()
   const color = ALLOWED_COLORS.includes(colorRaw) ? colorRaw : null
+  const emoticonRaw = String(formData.get("emoticon") ?? "").trim()
+  const emoticon = emoticonRaw.length > 0 ? emoticonRaw : null
 
   if (name.length < 2)
     throw new Error("Name must be at least 2 characters.")
@@ -31,6 +33,7 @@ export async function createEnvelope(formData: FormData) {
     monthly_limit_minor,
     rollover,
     color,
+    emoticon,
   })
   if (error) throw new Error(error.message)
 
@@ -48,6 +51,8 @@ export async function updateEnvelope(id: string, formData: FormData) {
   const rollover = formData.get("rollover") === "true"
   const colorRaw = String(formData.get("color") ?? "").trim()
   const color = ALLOWED_COLORS.includes(colorRaw) ? colorRaw : null
+  const emoticonRaw = String(formData.get("emoticon") ?? "").trim()
+  const emoticon = emoticonRaw.length > 0 ? emoticonRaw : null
 
   if (name.length < 2)
     throw new Error("Name must be at least 2 characters.")
@@ -58,7 +63,7 @@ export async function updateEnvelope(id: string, formData: FormData) {
 
   const { error } = await supabase
     .from("envelopes")
-    .update({ name, monthly_limit_minor, rollover, color })
+    .update({ name, monthly_limit_minor, rollover, color, emoticon })
     .eq("id", id)
   if (error) throw new Error(error.message)
 

@@ -6,6 +6,8 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { toast } from "sonner"
 
+import { cn } from "@/lib/utils"
+
 import { createEnvelope, updateEnvelope } from "@/app/(app)/envelopes/actions"
 import { Button } from "@/components/ui/button"
 import {
@@ -35,6 +37,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { fromMinor } from "@/lib/money"
 import type { Envelope } from "@/lib/supabase/types"
 
@@ -48,6 +51,47 @@ const COLOR_OPTIONS = [
   { value: "chart-5", label: "Iris", var: "var(--chart-5)" },
 ] as const
 
+const EMOJI_GROUPS = [
+  {
+    label: "Money",
+    emojis: ["💰", "💵", "💳", "🏦", "💸", "🪙", "📊", "💎"],
+  },
+  {
+    label: "Food",
+    emojis: ["🛒", "🍕", "🍔", "🍣", "🥗", "☕", "🍺", "🥑", "🍩", "🍜"],
+  },
+  {
+    label: "Transport",
+    emojis: ["🚗", "⛽", "🚌", "🚕", "✈️", "🚲", "🛵", "🚂"],
+  },
+  {
+    label: "Home",
+    emojis: ["🏠", "💡", "🛋️", "🔧", "🏥", "💊", "🧹", "🛏️"],
+  },
+  {
+    label: "Fun",
+    emojis: ["🎮", "🎬", "🎵", "📚", "🎸", "🏋️", "⚽", "🎨", "🎭"],
+  },
+  {
+    label: "Shopping",
+    emojis: ["👕", "👟", "👜", "💄", "🎁", "🕶️", "⌚", "💍"],
+  },
+  {
+    label: "Tech",
+    emojis: ["💻", "📱", "🎧", "📷", "🖥️", "⌨️", "📦", "🔌"],
+  },
+  {
+    label: "Pets & Kids",
+    emojis: ["🐶", "🐱", "👶", "🍼", "🧸", "🐠", "🦜", "🎒"],
+  },
+  {
+    label: "Other",
+    emojis: ["🔥", "⭐", "❤️", "🎉", "💪", "🌟", "✅", "🎯", "🏆"],
+  },
+] as const
+
+const ALL_EMOJIS = EMOJI_GROUPS.flatMap((g) => g.emojis)
+
 const schema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
   monthlyLimit: z
@@ -59,6 +103,7 @@ const schema = z.object({
     }, "Monthly limit must be greater than zero."),
   rollover: z.boolean(),
   color: z.string(),
+  emoticon: z.string(),
 })
 
 type Values = z.infer<typeof schema>
@@ -88,6 +133,7 @@ export function EnvelopeDialog({
         : "",
       rollover: envelope?.rollover ?? false,
       color: envelope?.color ?? NONE_COLOR,
+      emoticon: envelope?.emoticon ?? "",
     },
   })
 
@@ -100,6 +146,7 @@ export function EnvelopeDialog({
         monthlyLimit: String(fromMinor(envelope.monthly_limit_minor, decimals)),
         rollover: envelope.rollover,
         color: envelope.color ?? NONE_COLOR,
+        emoticon: envelope.emoticon ?? "",
       })
     }
     setOpen(next)
@@ -112,6 +159,7 @@ export function EnvelopeDialog({
       fd.set("monthlyLimit", String(values.monthlyLimit))
       fd.set("rollover", String(values.rollover))
       fd.set("color", values.color)
+      fd.set("emoticon", values.emoticon)
       try {
         if (mode === "create") {
           await createEnvelope(fd)
@@ -213,6 +261,69 @@ export function EnvelopeDialog({
                 )}
               />
             </div>
+
+            <FormField
+              control={form.control}
+              name="emoticon"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Emoticon</FormLabel>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <FormControl>
+                        <Button
+                          variant="outline"
+                          className={cn(
+                            "w-full justify-start font-normal",
+                            !field.value && "text-muted-foreground",
+                          )}
+                        >
+                          {field.value || "Choose emoji…"}
+                        </Button>
+                      </FormControl>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-72 max-h-80 overflow-y-auto">
+                      {EMOJI_GROUPS.map((group) => (
+                        <div key={group.label} className="mb-3 last:mb-0">
+                          <p className="mb-1.5 text-muted-foreground text-xs font-medium">
+                            {group.label}
+                          </p>
+                          <div className="grid grid-cols-8 gap-0.5">
+                            {group.emojis.map((emoji) => (
+                              <button
+                                key={emoji}
+                                type="button"
+                                onClick={() => field.onChange(emoji)}
+                                className={cn(
+                                  "flex size-8 items-center justify-center rounded-md text-lg transition-colors hover:bg-accent",
+                                  field.value === emoji && "bg-primary/10 ring-1 ring-primary",
+                                )}
+                              >
+                                {emoji}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                      {field.value ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="mt-2 w-full"
+                          onClick={() => field.onChange("")}
+                        >
+                          Remove emoticon
+                        </Button>
+                      ) : null}
+                    </PopoverContent>
+                  </Popover>
+                  <FormDescription>
+                    An optional emoji to represent this envelope.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <FormField
               control={form.control}

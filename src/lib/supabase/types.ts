@@ -31,6 +31,7 @@ export type Envelope = {
   monthly_limit_minor: number
   rollover: boolean
   color: string | null
+  emoticon: string | null
   created_at: string
   archived_at: string | null
 }

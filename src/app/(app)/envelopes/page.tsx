@@ -102,7 +102,7 @@ function EnvelopeCard({
   code: string
   decimals: number
 }) {
-  const { name, monthly_limit_minor, spent_minor, rollover, color } = envelope
+  const { name, monthly_limit_minor, spent_minor, rollover, color, emoticon } = envelope
   const over = monthly_limit_minor > 0 && spent_minor > monthly_limit_minor
   const pct =
     monthly_limit_minor > 0
@@ -118,6 +118,9 @@ function EnvelopeCard({
               className="size-2.5 shrink-0 rounded-full"
               style={{ backgroundColor: `var(--${color})` }}
             />
+          ) : null}
+          {emoticon ? (
+            <span className="shrink-0 text-lg leading-none">{emoticon}</span>
           ) : null}
           <span className="truncate">{name}</span>
           {rollover ? (

@@ -21,5 +21,18 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "maskable",
       },
     ],
+    screenshots: [
+      {
+        src: "/screenshot/desktop.png",
+        sizes: "3572x1802",
+        type: "image/png",
+        form_factor: "wide",
+      },
+      {
+        src: "/screenshot/mobile.png",
+        sizes: "792x1690",
+        type: "image/png",
+      },
+    ],
   }
 }

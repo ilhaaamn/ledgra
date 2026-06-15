@@ -3,6 +3,10 @@ import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google"
 
 import { SerwistProvider } from "@serwist/next/react"
 
+import {
+  ColorThemeProvider,
+  ColorThemeScript,
+} from "@/components/color-theme-provider"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import "./globals.css"
@@ -53,6 +57,9 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${jakarta.variable} ${jetbrainsMono.variable}`}
     >
+      <head>
+        <ColorThemeScript />
+      </head>
       <body className="min-h-dvh antialiased">
         <SerwistProvider swUrl="/sw.js">
           <ThemeProvider
@@ -61,8 +68,10 @@ export default function RootLayout({
             enableSystem
             disableTransitionOnChange
           >
-            {children}
-            <Toaster richColors position="top-center" />
+            <ColorThemeProvider>
+              {children}
+              <Toaster richColors position="top-center" />
+            </ColorThemeProvider>
           </ThemeProvider>
         </SerwistProvider>
       </body>

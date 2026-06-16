@@ -2,8 +2,14 @@ import { CircleUser, Wallet } from "lucide-react"
 import Link from "next/link"
 
 import { DesktopNav, MobileNav } from "@/components/app-nav"
+import { MobileFab } from "@/components/mobile-fab"
 import { SidebarFooter } from "@/components/sidebar-footer"
-import { requireUser } from "@/lib/queries"
+import {
+  getEnvelopes,
+  getProfile,
+  getWallets,
+  requireUser,
+} from "@/lib/queries"
 
 export default async function AppLayout({
   children,
@@ -11,6 +17,11 @@ export default async function AppLayout({
   children: React.ReactNode
 }) {
   await requireUser()
+  const [profile, envelopes, wallets] = await Promise.all([
+    getProfile(),
+    getEnvelopes(),
+    getWallets(),
+  ])
 
   return (
     <div className="flex min-h-dvh md:h-dvh md:overflow-hidden">
@@ -49,6 +60,12 @@ export default async function AppLayout({
       </div>
 
       <MobileNav />
+      <MobileFab
+        envelopes={envelopes}
+        wallets={wallets}
+        decimals={profile.currency_decimals}
+        currencyCode={profile.default_currency}
+      />
     </div>
   )
 }

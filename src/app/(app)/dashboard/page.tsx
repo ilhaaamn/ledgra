@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, Wallet } from "lucide-react"
+import { ArrowDownRight, ArrowUpRight, Plus, Wallet } from "lucide-react"
 import Link from "next/link"
 
 import { BreakdownChart } from "@/components/dashboard/breakdown-chart"
@@ -6,6 +6,7 @@ import { DateRangePicker } from "@/components/dashboard/date-range-picker"
 import { RealtimeRefresh } from "@/components/dashboard/realtime-refresh"
 import { RecentTransactions } from "@/components/dashboard/recent-transactions"
 import { TrendChart } from "@/components/dashboard/trend-chart"
+import { TransactionDialog } from "@/components/transactions/transaction-dialog"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -19,11 +20,13 @@ import { Progress } from "@/components/ui/progress"
 import { parseDateRange, rangeLabel } from "@/lib/dates"
 import { formatMoney } from "@/lib/money"
 import {
+  getEnvelopes,
   getEnvelopesWithSpend,
   getMonthlyTotals,
   getProfile,
   getRecentTransactions,
   getTrend,
+  getWallets,
   requireUser,
 } from "@/lib/queries"
 import { cn } from "@/lib/utils"
@@ -36,13 +39,16 @@ export default async function DashboardPage({
   const { from, to } = await searchParams
   const range = parseDateRange(from, to)
   const { user } = await requireUser()
-  const [profile, totals, envelopes, trend, recent] = await Promise.all([
-    getProfile(),
-    getMonthlyTotals(range),
-    getEnvelopesWithSpend(range),
-    getTrend(range),
-    getRecentTransactions(6, range),
-  ])
+  const [profile, totals, envelopes, trend, recent, allEnvelopes, wallets] =
+    await Promise.all([
+      getProfile(),
+      getMonthlyTotals(range),
+      getEnvelopesWithSpend(range),
+      getTrend(range),
+      getRecentTransactions(6, range),
+      getEnvelopes(),
+      getWallets(),
+    ])
 
   const code = profile.default_currency
   const decimals = profile.currency_decimals
@@ -69,7 +75,18 @@ export default async function DashboardPage({
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <DateRangePicker selected={range} />
-          <Button asChild size="lg">
+          <TransactionDialog
+            envelopes={allEnvelopes}
+            wallets={wallets}
+            decimals={decimals}
+            currencyCode={code}
+            trigger={
+              <Button className="hidden md:inline-flex">
+                <Plus /> Add transaction
+              </Button>
+            }
+          />
+          <Button asChild className="hidden md:inline-flex">
             <Link href="/receipts">Scan a receipt</Link>
           </Button>
         </div>

@@ -95,12 +95,14 @@ export default async function TransactionsPage({
             Every income and expense you log.
           </p>
         </div>
-        <TransactionDialogButton
-          envelopes={envelopes}
-          wallets={wallets}
-          decimals={decimals}
-          currencyCode={currencyCode}
-        />
+        <div className="hidden md:block">
+          <TransactionDialogButton
+            envelopes={envelopes}
+            wallets={wallets}
+            decimals={decimals}
+            currencyCode={currencyCode}
+          />
+        </div>
       </div>
 
       {transactions.length === 0 ? (

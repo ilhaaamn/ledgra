@@ -28,11 +28,11 @@ export function TrendChart({
   data,
   decimals,
 }: {
-  data: { month: string; income: number; expense: number }[]
+  data: { label: string; income: number; expense: number }[]
   decimals: number
 }) {
   const chartData = data.map((d) => ({
-    month: d.month,
+    label: d.label,
     income: fromMinor(d.income, decimals),
     expense: fromMinor(d.expense, decimals),
   }))
@@ -41,14 +41,14 @@ export function TrendChart({
     <Card>
       <CardHeader>
         <CardTitle>Spending trend</CardTitle>
-        <CardDescription>Income vs spending over recent months</CardDescription>
+        <CardDescription>Income vs spending over the selected range</CardDescription>
       </CardHeader>
       <CardContent>
-        <ChartContainer config={config} className="min-h-[220px] w-full">
+        <ChartContainer config={config} className="min-h-[320px] w-full">
           <LineChart data={chartData} margin={{ left: 4, right: 12, top: 8 }}>
             <CartesianGrid vertical={false} />
             <XAxis
-              dataKey="month"
+              dataKey="label"
               tickLine={false}
               axisLine={false}
               tickMargin={8}

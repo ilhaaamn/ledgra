@@ -1,6 +1,11 @@
 import { redirect } from "next/navigation"
 
-import { creditCardDueDate, monthRange } from "@/lib/dates"
+import {
+  creditCardDueDate,
+  dayRange,
+  monthRange,
+  type DateRange,
+} from "@/lib/dates"
 import { createClient } from "@/lib/supabase/server"
 import type {
   Envelope,
@@ -50,10 +55,10 @@ export async function getEnvelopes(): Promise<Envelope[]> {
 export type EnvelopeSpend = Envelope & { spent_minor: number }
 
 export async function getEnvelopesWithSpend(
-  date = new Date(),
+  range?: DateRange,
 ): Promise<EnvelopeSpend[]> {
   const { supabase } = await requireUser()
-  const { start, end } = monthRange(date)
+  const { start, end } = range ? dayRange(range) : monthRange()
   const [{ data: envelopes }, { data: txns }] = await Promise.all([
     supabase
       .from("envelopes")
@@ -158,9 +163,9 @@ export async function getWalletsWithBalance(): Promise<WalletBalance[]> {
   })
 }
 
-export async function getMonthlyTotals(date = new Date()) {
+export async function getMonthlyTotals(range?: DateRange) {
   const { supabase } = await requireUser()
-  const { start, end } = monthRange(date)
+  const { start, end } = range ? dayRange(range) : monthRange()
   const { data } = await supabase
     .from("transactions")
     .select("amount_minor, type")
@@ -176,13 +181,21 @@ export async function getMonthlyTotals(date = new Date()) {
   return { income, expense, net: income - expense }
 }
 
-export async function getRecentTransactions(limit = 50): Promise<Transaction[]> {
+export async function getRecentTransactions(
+  limit = 50,
+  range?: DateRange,
+): Promise<Transaction[]> {
   const { supabase } = await requireUser()
-  const { data } = await supabase
+  let query = supabase
     .from("transactions")
     .select("*")
     .order("occurred_at", { ascending: false })
     .limit(limit)
+  if (range) {
+    const { start, end } = dayRange(range)
+    query = query.gte("occurred_at", start).lt("occurred_at", end)
+  }
+  const { data } = await query
   return (data ?? []) as Transaction[]
 }
 
@@ -195,37 +208,64 @@ export async function getPendingReceipts(): Promise<Receipt[]> {
   return (data ?? []) as Receipt[]
 }
 
-export async function getMonthlyTrend(months = 6, date = new Date()) {
+export type TrendPoint = { label: string; income: number; expense: number }
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const DAILY_BUCKET_MAX_DAYS = 62
+
+export async function getTrend(range?: DateRange): Promise<TrendPoint[]> {
+  const now = new Date()
+  const effective: DateRange = range ?? {
+    from: new Date(now.getFullYear(), now.getMonth() - 5, 1),
+    to: now,
+  }
+  const { start, end } = dayRange(effective)
   const { supabase } = await requireUser()
-  const start = new Date(date.getFullYear(), date.getMonth() - (months - 1), 1)
   const { data } = await supabase
     .from("transactions")
     .select("amount_minor, type, occurred_at")
-    .gte("occurred_at", start.toISOString())
+    .gte("occurred_at", start)
+    .lt("occurred_at", end)
     .order("occurred_at", { ascending: true })
 
+  const spanDays = Math.round(
+    (new Date(end).getTime() - new Date(start).getTime()) / DAY_MS,
+  )
+  const byDay = spanDays <= DAILY_BUCKET_MAX_DAYS
+
+  const bucketKey = (d: Date) =>
+    byDay
+      ? d.toLocaleDateString(undefined, { month: "short", day: "numeric" })
+      : d.toLocaleDateString(undefined, { month: "short", year: "2-digit" })
+
   const buckets = new Map<string, { income: number; expense: number }>()
-  for (let i = 0; i < months; i++) {
-    const d = new Date(date.getFullYear(), date.getMonth() - (months - 1) + i, 1)
-    const key = d.toLocaleDateString(undefined, { month: "short" })
-    buckets.set(key, { income: 0, expense: 0 })
+  const cursor = new Date(start)
+  const limit = new Date(end)
+  if (byDay) {
+    while (cursor < limit) {
+      buckets.set(bucketKey(cursor), { income: 0, expense: 0 })
+      cursor.setDate(cursor.getDate() + 1)
+    }
+  } else {
+    cursor.setDate(1)
+    while (cursor < limit) {
+      buckets.set(bucketKey(cursor), { income: 0, expense: 0 })
+      cursor.setMonth(cursor.getMonth() + 1)
+    }
   }
 
   for (const t of (data ?? []) as Pick<
     Transaction,
     "amount_minor" | "type" | "occurred_at"
   >[]) {
-    const key = new Date(t.occurred_at).toLocaleDateString(undefined, {
-      month: "short",
-    })
-    const bucket = buckets.get(key)
+    const bucket = buckets.get(bucketKey(new Date(t.occurred_at)))
     if (!bucket) continue
     if (t.type === "income") bucket.income += t.amount_minor
     else bucket.expense += t.amount_minor
   }
 
-  return Array.from(buckets.entries()).map(([month, v]) => ({
-    month,
+  return Array.from(buckets.entries()).map(([label, v]) => ({
+    label,
     income: v.income,
     expense: v.expense,
   }))

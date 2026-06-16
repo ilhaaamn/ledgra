@@ -45,3 +45,14 @@ export async function createTransaction(formData: FormData) {
   revalidatePath("/dashboard")
   revalidatePath("/wallets")
 }
+
+export async function deleteTransaction(id: string) {
+  const { supabase } = await requireUser()
+
+  const { error } = await supabase.from("transactions").delete().eq("id", id)
+  if (error) throw new Error(error.message)
+
+  revalidatePath("/transactions")
+  revalidatePath("/dashboard")
+  revalidatePath("/wallets")
+}

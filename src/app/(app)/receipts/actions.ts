@@ -37,6 +37,19 @@ async function triggerProcessing(receiptId: string) {
   }
 }
 
+type WalletSplitInput = { wallet_id?: unknown; amount?: unknown }
+type ItemCategoryInput = { envelope_id?: unknown; amount_minor?: unknown }
+
+function parseJsonArray<T>(raw: string): T[] {
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as T[]) : []
+  } catch {
+    return []
+  }
+}
+
 export async function approveReceipt(formData: FormData) {
   const { supabase, user } = await requireUser()
   const receiptId = String(formData.get("receipt_id"))
@@ -53,18 +66,97 @@ export async function approveReceipt(formData: FormData) {
     .eq("id", user.id)
     .maybeSingle()
   const decimals = profile?.currency_decimals ?? 3
-  const amountMinor = parseAmountToMinor(amountInput, decimals)
+  const totalMinor = parseAmountToMinor(amountInput, decimals)
+  const occurredAtIso = occurredAt
+    ? new Date(occurredAt).toISOString()
+    : new Date().toISOString()
 
-  const { error: txnError } = await supabase.from("transactions").insert({
+  const splits = parseJsonArray<WalletSplitInput>(
+    String(formData.get("wallet_splits") ?? ""),
+  )
+    .map((s) => ({
+      wallet_id:
+        typeof s.wallet_id === "string" && s.wallet_id !== "none"
+          ? s.wallet_id
+          : null,
+      amount_minor: parseAmountToMinor(String(s.amount ?? "0"), decimals),
+    }))
+    .filter((s) => s.wallet_id && s.amount_minor > 0)
+
+  const totalAssigned = splits.reduce((sum, s) => sum + s.amount_minor, 0)
+  if (splits.length > 0 && totalAssigned !== totalMinor) {
+    throw new Error("Wallet amounts must add up to the total")
+  }
+
+  const categories = parseJsonArray<ItemCategoryInput>(
+    String(formData.get("item_categories") ?? ""),
+  )
+    .map((c) => ({
+      envelope_id: typeof c.envelope_id === "string" ? c.envelope_id : null,
+      amount_minor: Math.round(Number(c.amount_minor) || 0),
+    }))
+    .filter((c) => c.envelope_id && c.amount_minor > 0)
+
+  const base = {
     user_id: user.id,
-    envelope_id: envelopeId,
-    type: "expense",
-    amount_minor: amountMinor,
+    type: "expense" as const,
     merchant: merchant || null,
-    occurred_at: occurredAt ? new Date(occurredAt).toISOString() : new Date().toISOString(),
-    source: "receipt",
+    occurred_at: occurredAtIso,
+    source: "receipt" as const,
     receipt_id: receiptId,
-  })
+  }
+
+  const walletId = splits.length === 1 ? splits[0].wallet_id : null
+
+  let rows: Array<
+    typeof base & {
+      envelope_id: string | null
+      wallet_id: string | null
+      amount_minor: number
+    }
+  >
+
+  if (categories.length > 0) {
+    const categorizedTotal = categories.reduce(
+      (sum, c) => sum + c.amount_minor,
+      0,
+    )
+    rows = categories.map((c) => ({
+      ...base,
+      envelope_id: c.envelope_id,
+      wallet_id: walletId,
+      amount_minor: c.amount_minor,
+    }))
+    // Any uncategorized remainder (incl. tax/rounding) falls back to the
+    // receipt-level envelope so the totals reconcile.
+    const remainder = totalMinor - categorizedTotal
+    if (remainder > 0) {
+      rows.push({
+        ...base,
+        envelope_id: envelopeId,
+        wallet_id: walletId,
+        amount_minor: remainder,
+      })
+    }
+  } else if (splits.length > 0) {
+    rows = splits.map((s) => ({
+      ...base,
+      envelope_id: envelopeId,
+      wallet_id: s.wallet_id,
+      amount_minor: s.amount_minor,
+    }))
+  } else {
+    rows = [
+      {
+        ...base,
+        envelope_id: envelopeId,
+        wallet_id: null,
+        amount_minor: totalMinor,
+      },
+    ]
+  }
+
+  const { error: txnError } = await supabase.from("transactions").insert(rows)
   if (txnError) throw new Error(txnError.message)
 
   await supabase
@@ -74,6 +166,8 @@ export async function approveReceipt(formData: FormData) {
 
   revalidatePath("/receipts")
   revalidatePath("/dashboard")
+  revalidatePath("/wallets")
+  revalidatePath("/transactions")
 }
 
 export async function discardReceipt(formData: FormData) {

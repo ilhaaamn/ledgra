@@ -2,6 +2,7 @@ import { ArrowDownRight, ArrowUpRight, Wallet } from "lucide-react"
 import Link from "next/link"
 
 import { BreakdownChart } from "@/components/dashboard/breakdown-chart"
+import { DateRangePicker } from "@/components/dashboard/date-range-picker"
 import { RealtimeRefresh } from "@/components/dashboard/realtime-refresh"
 import { RecentTransactions } from "@/components/dashboard/recent-transactions"
 import { TrendChart } from "@/components/dashboard/trend-chart"
@@ -15,26 +16,32 @@ import {
 } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
-import { monthLabel } from "@/lib/dates"
+import { parseDateRange, rangeLabel } from "@/lib/dates"
 import { formatMoney } from "@/lib/money"
 import {
   getEnvelopesWithSpend,
   getMonthlyTotals,
-  getMonthlyTrend,
   getProfile,
   getRecentTransactions,
+  getTrend,
   requireUser,
 } from "@/lib/queries"
 import { cn } from "@/lib/utils"
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string; to?: string }>
+}) {
+  const { from, to } = await searchParams
+  const range = parseDateRange(from, to)
   const { user } = await requireUser()
   const [profile, totals, envelopes, trend, recent] = await Promise.all([
     getProfile(),
-    getMonthlyTotals(),
-    getEnvelopesWithSpend(),
-    getMonthlyTrend(6),
-    getRecentTransactions(6),
+    getMonthlyTotals(range),
+    getEnvelopesWithSpend(range),
+    getTrend(range),
+    getRecentTransactions(6, range),
   ])
 
   const code = profile.default_currency
@@ -43,7 +50,11 @@ export default async function DashboardPage() {
 
   const breakdown = envelopes
     .filter((e) => e.spent_minor > 0)
-    .map((e) => ({ name: e.name, amount_minor: e.spent_minor }))
+    .map((e) => ({
+      name: e.name,
+      main_category: e.main_category,
+      amount_minor: e.spent_minor,
+    }))
 
   return (
     <div className="mx-auto grid max-w-6xl gap-6">
@@ -54,11 +65,14 @@ export default async function DashboardPage() {
           <h1 className="text-gradient-brand text-3xl font-bold tracking-tight">
             Dashboard
           </h1>
-          <p className="text-muted-foreground text-sm">{monthLabel()}</p>
+          <p className="text-muted-foreground text-sm">{rangeLabel(range)}</p>
         </div>
-        <Button asChild size="lg">
-          <Link href="/receipts">Scan a receipt</Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <DateRangePicker selected={range} />
+          <Button asChild size="lg">
+            <Link href="/receipts">Scan a receipt</Link>
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -114,7 +128,7 @@ export default async function DashboardPage() {
         ) : (
           <Card className="flex items-center justify-center">
             <CardContent className="text-muted-foreground py-12 text-center text-sm">
-              No spending recorded this month yet.
+              No spending recorded for this range yet.
             </CardContent>
           </Card>
         )}

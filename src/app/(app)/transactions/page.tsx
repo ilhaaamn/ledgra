@@ -1,7 +1,9 @@
-import { Inbox } from "lucide-react"
+import { Inbox, Trash2 } from "lucide-react"
 
+import { DeleteTransactionDialog } from "@/components/transactions/delete-transaction-dialog"
 import { TransactionDialogButton } from "@/components/transactions/transaction-dialog"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import {
   Table,
   TableBody,
@@ -109,7 +111,10 @@ export default async function TransactionsPage() {
                   <TableHead>Envelope</TableHead>
                   <TableHead>Wallet</TableHead>
                   <TableHead>Source</TableHead>
-                  <TableHead className="pr-4 text-right">Amount</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead className="pr-4 text-right">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -142,7 +147,7 @@ export default async function TransactionsPage() {
                         {t.source}
                       </Badge>
                     </TableCell>
-                    <TableCell className="pr-4 text-right font-medium tabular-nums">
+                    <TableCell className="text-right font-medium tabular-nums">
                       <span
                         className={cn(
                           t.type === "income" && "text-emerald-600",
@@ -150,6 +155,17 @@ export default async function TransactionsPage() {
                       >
                         {signedAmount(t)}
                       </span>
+                    </TableCell>
+                    <TableCell className="pr-4 text-right">
+                      <DeleteTransactionDialog
+                        transaction={t}
+                        trigger={
+                          <Button variant="ghost" size="icon-sm">
+                            <Trash2 />
+                            <span className="sr-only">Delete</span>
+                          </Button>
+                        }
+                      />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -188,6 +204,19 @@ export default async function TransactionsPage() {
                 >
                   {signedAmount(t)}
                 </span>
+                <DeleteTransactionDialog
+                  transaction={t}
+                  trigger={
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="text-muted-foreground shrink-0"
+                    >
+                      <Trash2 />
+                      <span className="sr-only">Delete</span>
+                    </Button>
+                  }
+                />
               </div>
             ))}
           </div>

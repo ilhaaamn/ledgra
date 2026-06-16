@@ -21,6 +21,13 @@ type WebhookPayload = {
 
 type DirectPayload = { receipt_id: string }
 
+type LineItem = {
+  description: string
+  quantity?: number
+  amount_minor: number
+  envelope_id: string | null
+}
+
 const SUMOPOD_BASE_URL =
   Deno.env.get("SUMOPOD_BASE_URL") ?? "https://ai.sumopod.com/v1"
 const SUMOPOD_MODEL = Deno.env.get("SUMOPOD_VISION_MODEL") ?? "gpt-4.1-mini"
@@ -133,12 +140,13 @@ Deno.serve(async (req) => {
     const content = completion.choices?.[0]?.message?.content ?? "{}"
     const parsed = JSON.parse(content)
 
-    const lineItems = Array.isArray(parsed.line_items)
+    const lineItems: LineItem[] = Array.isArray(parsed.line_items)
       ? parsed.line_items.map((li: Record<string, unknown>) => ({
           description: String(li.description ?? ""),
           quantity:
             typeof li.quantity === "number" ? li.quantity : undefined,
           amount_minor: toMinor(Number(li.amount ?? 0), decimals) ?? 0,
+          envelope_id: null,
         }))
       : []
 
@@ -148,11 +156,19 @@ Deno.serve(async (req) => {
       .eq("user_id", receipt.user_id)
       .is("archived_at", null)
 
-    const suggestedEnvelopeId = await suggestEnvelope(
+    const categorized = await categorizeItems(
       parsed.merchant ?? "",
-      lineItems.map((l: { description: string }) => l.description).join(", "),
+      lineItems,
       envelopes ?? [],
     )
+
+    const suggestedEnvelopeId =
+      mostCommonEnvelope(categorized) ??
+      (await suggestEnvelope(
+        parsed.merchant ?? "",
+        lineItems.map((l) => l.description).join(", "),
+        envelopes ?? [],
+      ))
 
     await supabase
       .from("receipts")
@@ -162,7 +178,7 @@ Deno.serve(async (req) => {
         total_minor: toMinor(parsed.total ?? null, decimals),
         tax_minor: toMinor(parsed.tax ?? null, decimals),
         purchased_at: parsed.purchased_at ?? null,
-        line_items: lineItems,
+        line_items: categorized,
         suggested_envelope_id: suggestedEnvelopeId,
         raw_ai: parsed,
         error: null,
@@ -185,6 +201,77 @@ Deno.serve(async (req) => {
     })
   }
 })
+
+async function categorizeItems(
+  merchant: string,
+  items: LineItem[],
+  envelopes: { id: string; name: string }[],
+): Promise<LineItem[]> {
+  if (items.length === 0 || envelopes.length === 0) return items
+  try {
+    const res = await fetch(`${SUMOPOD_BASE_URL}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${Deno.env.get("SUMOPOD_API_KEY")}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: SUMOPOD_MODEL,
+        response_format: { type: "json_object" },
+        messages: [
+          {
+            role: "system",
+            content:
+              'Assign the best matching budget category id to each receipt line item. Return JSON {"items": [{"index": number, "envelope_id": string|null}]}. Use only ids from the provided list, or null if none fit. Include every item by its index.',
+          },
+          {
+            role: "user",
+            content: `Merchant: ${merchant}\nItems: ${JSON.stringify(
+              items.map((it, index) => ({ index, description: it.description })),
+            )}\nCategories: ${JSON.stringify(envelopes)}`,
+          },
+        ],
+      }),
+    })
+    if (!res.ok) return items
+    const data = await res.json()
+    const parsed = JSON.parse(data.choices?.[0]?.message?.content ?? "{}")
+    const assignments = Array.isArray(parsed.items) ? parsed.items : []
+    const validIds = new Set(envelopes.map((e) => e.id))
+    const byIndex = new Map<number, string | null>()
+    for (const a of assignments) {
+      const idx = Number(a?.index)
+      const id = a?.envelope_id
+      if (Number.isInteger(idx)) {
+        byIndex.set(idx, validIds.has(id) ? id : null)
+      }
+    }
+    return items.map((it, index) => ({
+      ...it,
+      envelope_id: byIndex.has(index) ? byIndex.get(index)! : null,
+    }))
+  } catch {
+    return items
+  }
+}
+
+function mostCommonEnvelope(items: LineItem[]): string | null {
+  const counts = new Map<string, number>()
+  for (const it of items) {
+    if (it.envelope_id) {
+      counts.set(it.envelope_id, (counts.get(it.envelope_id) ?? 0) + 1)
+    }
+  }
+  let best: string | null = null
+  let max = 0
+  for (const [id, n] of counts) {
+    if (n > max) {
+      max = n
+      best = id
+    }
+  }
+  return best
+}
 
 async function suggestEnvelope(
   merchant: string,

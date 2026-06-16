@@ -19,6 +19,7 @@ export type ReceiptLineItem = {
   description: string
   quantity?: number
   amount_minor: number
+  envelope_id?: string | null
 }
 
 export type Profile = {

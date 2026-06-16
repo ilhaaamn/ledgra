@@ -5,15 +5,17 @@ import {
   getEnvelopes,
   getPendingReceipts,
   getProfile,
+  getWallets,
   requireUser,
 } from "@/lib/queries"
 
 export default async function ReceiptsPage() {
   const { user } = await requireUser()
-  const [profile, receipts, envelopes] = await Promise.all([
+  const [profile, receipts, envelopes, wallets] = await Promise.all([
     getProfile(),
     getPendingReceipts(),
     getEnvelopes(),
+    getWallets(),
   ])
 
   const active = receipts.filter((r) => r.status !== "approved")
@@ -39,6 +41,7 @@ export default async function ReceiptsPage() {
               key={r.id}
               receipt={r}
               envelopes={envelopes}
+              wallets={wallets}
               decimals={profile.currency_decimals}
               currencyCode={profile.default_currency}
             />
@@ -56,6 +59,7 @@ export default async function ReceiptsPage() {
               key={r.id}
               receipt={r}
               envelopes={envelopes}
+              wallets={wallets}
               decimals={profile.currency_decimals}
               currencyCode={profile.default_currency}
             />

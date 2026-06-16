@@ -199,6 +199,16 @@ export async function getRecentTransactions(
   return (data ?? []) as Transaction[]
 }
 
+export async function getReceiptById(id: string): Promise<Receipt | null> {
+  const { supabase } = await requireUser()
+  const { data } = await supabase
+    .from("receipts")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle()
+  return data as Receipt | null
+}
+
 export async function getPendingReceipts(): Promise<Receipt[]> {
   const { supabase } = await requireUser()
   const { data } = await supabase

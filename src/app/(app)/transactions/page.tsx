@@ -1,8 +1,10 @@
-import { Inbox, Trash2 } from "lucide-react"
+import { Suspense } from "react"
+import { Inbox, Trash2, Eye } from "lucide-react"
 
 import { DeleteTransactionDialog } from "@/components/transactions/delete-transaction-dialog"
+import { TransactionDetailSheet } from "@/components/transactions/transaction-detail-sheet"
 import { TransactionDialogButton } from "@/components/transactions/transaction-dialog"
-import { Badge } from "@/components/ui/badge"
+import { TransactionSheetOpener } from "@/components/transactions/transaction-sheet-opener"
 import { Button } from "@/components/ui/button"
 import {
   Table,
@@ -37,7 +39,11 @@ function formatShortDate(iso: string) {
   })
 }
 
-export default async function TransactionsPage() {
+export default async function TransactionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ receipt_id?: string }>
+}) {
   const [transactions, envelopes, wallets, profile] = await Promise.all([
     getRecentTransactions(100),
     getEnvelopes(),
@@ -71,6 +77,15 @@ export default async function TransactionsPage() {
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6">
+      <Suspense>
+        <TransactionSheetOpener
+          transactions={transactions}
+          envelopeMap={envelopeMap}
+          walletMap={walletMap}
+          currencyCode={currencyCode}
+          decimals={decimals}
+        />
+      </Suspense>
       <div className="flex items-center justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-gradient-brand text-3xl font-bold tracking-tight">
@@ -110,8 +125,10 @@ export default async function TransactionsPage() {
                   <TableHead>Merchant</TableHead>
                   <TableHead>Envelope</TableHead>
                   <TableHead>Wallet</TableHead>
-                  <TableHead>Source</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
+                  <TableHead className="text-right">
+                    <span className="sr-only">Details</span>
+                  </TableHead>
                   <TableHead className="pr-4 text-right">
                     <span className="sr-only">Actions</span>
                   </TableHead>
@@ -123,29 +140,12 @@ export default async function TransactionsPage() {
                     <TableCell className="text-muted-foreground pl-4">
                       {formatDate(t.occurred_at)}
                     </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col">
-                        <span className="font-medium">{label(t)}</span>
-                        {t.note && t.merchant && (
-                          <span className="text-muted-foreground text-xs">
-                            {t.note}
-                          </span>
-                        )}
-                      </div>
-                    </TableCell>
+                    <TableCell className="font-medium">{label(t)}</TableCell>
                     <TableCell className="text-muted-foreground">
                       {envelopeName(t)}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {walletName(t) ?? "—"}
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={t.source === "receipt" ? "default" : "secondary"}
-                        className="capitalize"
-                      >
-                        {t.source}
-                      </Badge>
                     </TableCell>
                     <TableCell className="text-right font-medium tabular-nums">
                       <span
@@ -155,6 +155,21 @@ export default async function TransactionsPage() {
                       >
                         {signedAmount(t)}
                       </span>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <TransactionDetailSheet
+                        transaction={t}
+                        envelopeName={envelopeName(t)}
+                        walletName={walletName(t)}
+                        currency={currencyCode}
+                        decimals={decimals}
+                        trigger={
+                          <Button variant="ghost" size="icon-sm">
+                            <Eye />
+                            <span className="sr-only">Details</span>
+                          </Button>
+                        }
+                      />
                     </TableCell>
                     <TableCell className="pr-4 text-right">
                       <DeleteTransactionDialog
@@ -180,20 +195,11 @@ export default async function TransactionsPage() {
                 className="bg-card flex items-center gap-3 rounded-lg p-3 ring-1 ring-foreground/10"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-sm font-medium">
-                      {label(t)}
-                    </span>
-                    <Badge
-                      variant={t.source === "receipt" ? "default" : "secondary"}
-                      className="shrink-0 capitalize"
-                    >
-                      {t.source}
-                    </Badge>
-                  </div>
+                  <span className="truncate text-sm font-medium">
+                    {label(t)}
+                  </span>
                   <p className="text-muted-foreground mt-0.5 truncate text-xs">
                     {formatShortDate(t.occurred_at)} · {envelopeName(t)}
-                    {walletName(t) ? ` · ${walletName(t)}` : ""}
                   </p>
                 </div>
                 <span
@@ -204,6 +210,18 @@ export default async function TransactionsPage() {
                 >
                   {signedAmount(t)}
                 </span>
+                <TransactionDetailSheet
+                  transaction={t}
+                  envelopeName={envelopeName(t)}
+                  walletName={walletName(t)}
+                  currency={currencyCode}
+                  decimals={decimals}
+                  trigger={
+                    <Button variant="ghost" size="sm" className="shrink-0 text-xs">
+                      See more
+                    </Button>
+                  }
+                />
                 <DeleteTransactionDialog
                   transaction={t}
                   trigger={

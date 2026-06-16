@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache"
 
 import { parseAmountToMinor } from "@/lib/money"
-import { getProfile, requireUser } from "@/lib/queries"
-import type { TransactionType } from "@/lib/supabase/types"
+import { getProfile, getReceiptById, requireUser } from "@/lib/queries"
+import type { Receipt, TransactionType } from "@/lib/supabase/types"
 
 export async function createTransaction(formData: FormData) {
   const { supabase, user } = await requireUser()
@@ -55,4 +55,8 @@ export async function deleteTransaction(id: string) {
   revalidatePath("/transactions")
   revalidatePath("/dashboard")
   revalidatePath("/wallets")
+}
+
+export async function fetchReceipt(receiptId: string): Promise<Receipt | null> {
+  return getReceiptById(receiptId)
 }

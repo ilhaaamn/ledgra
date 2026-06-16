@@ -169,7 +169,7 @@
   --chart-1: oklch(0.667 0.219 37.8);
   --chart-2: oklch(0.74 0.17 62);
   --chart-3: oklch(0.78 0.15 85);
-  --chart-4: oklch(0.62 0.2 18);
+  --chart-4: oklch(0.55 0.2 250);
   --chart-5: oklch(0.6 0.16 320);
 
   --sidebar: oklch(0.985 0.012 55);
@@ -216,7 +216,7 @@
   --chart-1: oklch(0.7 0.2 40);
   --chart-2: oklch(0.77 0.16 62);
   --chart-3: oklch(0.8 0.14 88);
-  --chart-4: oklch(0.68 0.19 16);
+  --chart-4: oklch(0.65 0.19 250);
   --chart-5: oklch(0.66 0.16 322);
 
   --sidebar: oklch(0.21 0.028 35);

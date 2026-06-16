@@ -1,6 +1,7 @@
 "use client"
 
 import { CheckCircle2, Loader2, Trash2, TriangleAlert } from "lucide-react"
+import { useRouter } from "next/navigation"
 
 import { discardReceipt } from "@/app/(app)/receipts/actions"
 import { ReceiptApprovalForm } from "@/components/receipts/receipt-approval-form"
@@ -15,6 +16,8 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { formatMoney } from "@/lib/money"
 import type { Envelope, Receipt, Wallet } from "@/lib/supabase/types"
+
+const MAX_VISIBLE_ITEMS = 10
 
 function statusBadge(status: Receipt["status"]) {
   switch (status) {
@@ -55,7 +58,10 @@ export function ReceiptCard({
   decimals: number
   currencyCode: string
 }) {
+  const router = useRouter()
   const isReview = receipt.status === "done"
+  const visibleItems = receipt.line_items.slice(0, MAX_VISIBLE_ITEMS)
+  const remaining = receipt.line_items.length - MAX_VISIBLE_ITEMS
 
   return (
     <Card>
@@ -74,7 +80,7 @@ export function ReceiptCard({
 
         {receipt.line_items.length > 0 && !isReview ? (
           <div className="grid gap-1 text-sm">
-            {receipt.line_items.map((li, i) => (
+            {visibleItems.map((li, i) => (
               <div key={i} className="flex justify-between gap-2">
                 <span className="text-muted-foreground truncate">
                   {li.description}
@@ -84,6 +90,18 @@ export function ReceiptCard({
                 </span>
               </div>
             ))}
+            {remaining > 0 ? (
+              <Button
+                variant="link"
+                size="sm"
+                className="text-muted-foreground h-auto p-0 text-sm"
+                onClick={() =>
+                  router.push(`/transactions?receipt_id=${receipt.id}`)
+                }
+              >
+                See {remaining} more item{remaining !== 1 ? "s" : ""}
+              </Button>
+            ) : null}
             {receipt.tax_minor ? (
               <div className="text-muted-foreground flex justify-between">
                 <span>Tax</span>

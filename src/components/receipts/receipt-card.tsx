@@ -2,6 +2,7 @@
 
 import { CheckCircle2, Loader2, Trash2, TriangleAlert } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { useEffect, useState } from "react"
 
 import { discardReceipt } from "@/app/(app)/receipts/actions"
 import { ReceiptApprovalForm } from "@/components/receipts/receipt-approval-form"
@@ -15,6 +16,7 @@ import {
 } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { formatMoney } from "@/lib/money"
+import { createClient } from "@/lib/supabase/client"
 import type { Envelope, Receipt, Wallet } from "@/lib/supabase/types"
 
 const MAX_VISIBLE_ITEMS = 10
@@ -43,6 +45,44 @@ function statusBadge(status: Receipt["status"]) {
         </Badge>
       )
   }
+}
+
+function ReceiptThumbnails({ paths }: { paths: string[] }) {
+  const [urls, setUrls] = useState<string[]>([])
+
+  useEffect(() => {
+    if (!paths || paths.length === 0) return
+    let cancelled = false
+    async function sign() {
+      const supabase = createClient()
+      const signed: string[] = []
+      for (const path of paths) {
+        const { data } = await supabase.storage
+          .from("receipts")
+          .createSignedUrl(path, 120)
+        if (data?.signedUrl) signed.push(data.signedUrl)
+      }
+      if (!cancelled) setUrls(signed)
+    }
+    sign()
+    return () => { cancelled = true }
+  }, [paths])
+
+  if (urls.length === 0) return null
+
+  return (
+    <div className="flex gap-1.5 overflow-x-auto">
+      {urls.map((url, i) => (
+        <a key={url} href={url} target="_blank" rel="noopener noreferrer">
+          <img
+            src={url}
+            alt={`Page ${i + 1}`}
+            className="size-14 flex-shrink-0 rounded-md border object-cover"
+          />
+        </a>
+      ))}
+    </div>
+  )
 }
 
 export function ReceiptCard({
@@ -77,6 +117,10 @@ export function ReceiptCard({
             {receipt.error ?? "Extraction failed."}
           </p>
         ) : null}
+
+        {receipt.storage_paths && receipt.storage_paths.length > 0 && (
+          <ReceiptThumbnails paths={receipt.storage_paths} />
+        )}
 
         {receipt.line_items.length > 0 && !isReview ? (
           <div className="grid gap-1 text-sm">

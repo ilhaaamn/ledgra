@@ -78,7 +78,7 @@ export type Transaction = {
 export type Receipt = {
   id: string
   user_id: string
-  storage_path: string
+  storage_paths: string[] | null
   status: ReceiptStatus
   merchant: string | null
   total_minor: number | null

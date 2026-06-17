@@ -32,7 +32,8 @@ const SUMOPOD_BASE_URL =
   Deno.env.get("SUMOPOD_BASE_URL") ?? "https://ai.sumopod.com/v1"
 const SUMOPOD_MODEL = Deno.env.get("SUMOPOD_VISION_MODEL") ?? "gpt-4.1-mini"
 
-const EXTRACTION_PROMPT = `You are a receipt parser. Extract structured data from the receipt image.
+const EXTRACTION_PROMPT = `You are a receipt parser. Extract structured data from the receipt image(s).
+If multiple images are provided, they are consecutive pages/photos of the same receipt — combine them into a single result.
 Return ONLY a JSON object with this exact shape:
 {
   "merchant": string|null,
@@ -42,7 +43,7 @@ Return ONLY a JSON object with this exact shape:
   "tax": number|null (tax amount as a decimal number, else null),
   "line_items": [{ "description": string, "quantity": number|null, "amount": number }]
 }
-Use decimal numbers (e.g. 12.500). Do not invent values that are not visible.`
+Use decimal numbers (e.g. 12.500). Do not invent values that are not visible. Combine line items from all pages, preserving order.`
 
 function admin() {
   return createClient(
@@ -60,7 +61,7 @@ async function resolveReceiptId(
   const { data } = await supabase
     .from("receipts")
     .select("id")
-    .eq("storage_path", payload.record.name)
+    .contains("storage_paths", [payload.record.name])
     .maybeSingle()
   return data?.id ?? null
 }
@@ -81,17 +82,23 @@ Deno.serve(async (req) => {
   try {
     const payload = (await req.json()) as WebhookPayload | DirectPayload
     receiptId = await resolveReceiptId(supabase, payload)
+    console.log("process-receipt invoked", { receiptId, payloadType: "receipt_id" in payload ? "direct" : "webhook" })
     if (!receiptId) {
       return new Response(JSON.stringify({ skipped: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       })
     }
 
-    const { data: receipt } = await supabase
+    const { data: receipt, error: fetchErr } = await supabase
       .from("receipts")
-      .select("id, user_id, storage_path")
+      .select("id, user_id, storage_paths")
       .eq("id", receiptId)
       .single()
+
+    console.log("process-receipt lookup", { receiptId, receiptFound: !!receipt, fetchErr: fetchErr?.message })
+    if (fetchErr || !receipt) {
+      throw new Error(fetchErr?.message ?? `Receipt ${receiptId} not found`)
+    }
 
     await supabase
       .from("receipts")
@@ -105,10 +112,24 @@ Deno.serve(async (req) => {
       .maybeSingle()
     const decimals = profile?.currency_decimals ?? 3
 
-    const { data: signed } = await supabase.storage
-      .from("receipts")
-      .createSignedUrl(receipt.storage_path, 120)
-    if (!signed?.signedUrl) throw new Error("Could not sign receipt URL")
+    const storagePaths: string[] = receipt.storage_paths ?? []
+    console.log("process-receipt paths", { receiptId, pathCount: storagePaths.length })
+    if (storagePaths.length === 0) {
+      throw new Error("No receipt images attached")
+    }
+    const signedUrls: string[] = []
+    for (const path of storagePaths) {
+      const { data: signed } = await supabase.storage
+        .from("receipts")
+        .createSignedUrl(path, 120)
+      if (!signed?.signedUrl) throw new Error("Could not sign receipt URL")
+      signedUrls.push(signed.signedUrl)
+    }
+
+    const imageContent = signedUrls.map((url) => ({
+      type: "image_url" as const,
+      image_url: { url },
+    }))
 
     const aiRes = await fetch(`${SUMOPOD_BASE_URL}/chat/completions`, {
       method: "POST",
@@ -124,8 +145,8 @@ Deno.serve(async (req) => {
           {
             role: "user",
             content: [
-              { type: "text", text: "Extract this receipt." },
-              { type: "image_url", image_url: { url: signed.signedUrl } },
+              { type: "text", text: storagePaths.length > 1 ? "Extract this multi-page receipt." : "Extract this receipt." },
+              ...imageContent,
             ],
           },
         ],

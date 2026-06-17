@@ -5,11 +5,11 @@ import { revalidatePath } from "next/cache"
 import { parseAmountToMinor } from "@/lib/money"
 import { requireUser } from "@/lib/queries"
 
-export async function registerReceipt(storagePath: string) {
+export async function registerReceipt(storagePaths: string[]) {
   const { supabase, user } = await requireUser()
   const { data, error } = await supabase
     .from("receipts")
-    .insert({ user_id: user.id, storage_path: storagePath, status: "pending" })
+    .insert({ user_id: user.id, storage_paths: storagePaths, status: "pending" })
     .select("id")
     .single()
   if (error) throw new Error(error.message)
@@ -175,12 +175,12 @@ export async function discardReceipt(formData: FormData) {
   const receiptId = String(formData.get("receipt_id"))
   const { data: receipt } = await supabase
     .from("receipts")
-    .select("storage_path")
+    .select("storage_paths")
     .eq("id", receiptId)
     .single()
 
-  if (receipt?.storage_path) {
-    await supabase.storage.from("receipts").remove([receipt.storage_path])
+  if (receipt?.storage_paths?.length) {
+    await supabase.storage.from("receipts").remove(receipt.storage_paths)
   }
   await supabase.from("receipts").delete().eq("id", receiptId)
   revalidatePath("/receipts")

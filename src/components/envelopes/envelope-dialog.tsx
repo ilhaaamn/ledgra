@@ -126,12 +126,14 @@ const schema = z.object({
 type Values = z.infer<typeof schema>
 
 export function EnvelopeDialog({
+  householdId,
   mode,
   envelope,
   decimals,
   currencyCode,
   trigger,
 }: {
+  householdId: string
   mode: "create" | "edit"
   envelope?: Envelope
   decimals: number
@@ -182,11 +184,11 @@ export function EnvelopeDialog({
       fd.set("emoticon", values.emoticon)
       try {
         if (mode === "create") {
-          await createEnvelope(fd)
+          await createEnvelope(householdId, fd)
           toast.success("Envelope created")
           form.reset()
         } else if (envelope) {
-          await updateEnvelope(envelope.id, fd)
+          await updateEnvelope(householdId, envelope.id, fd)
           toast.success("Envelope updated")
         }
         setOpen(false)

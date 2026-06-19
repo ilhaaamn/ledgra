@@ -3,6 +3,7 @@ import { ReceiptUploader } from "@/components/receipts/receipt-uploader"
 import { ReceiptsRealtime } from "@/components/receipts/receipts-realtime"
 import {
   getEnvelopes,
+  getHouseholds,
   getPendingReceipts,
   getProfile,
   getWallets,
@@ -11,12 +12,16 @@ import {
 
 export default async function ReceiptsPage() {
   const { user } = await requireUser()
-  const [profile, receipts, envelopes, wallets] = await Promise.all([
-    getProfile(),
-    getPendingReceipts(),
-    getEnvelopes(),
-    getWallets(),
-  ])
+  const [profile, receipts, envelopes, wallets, households] =
+    await Promise.all([
+      getProfile(),
+      getPendingReceipts(),
+      getEnvelopes(),
+      getWallets(),
+      getHouseholds(),
+    ])
+
+  const defaultHouseholdId = households[0]?.id ?? ""
 
   const active = receipts.filter((r) => r.status !== "approved")
   const approved = receipts.filter((r) => r.status === "approved")
@@ -31,7 +36,7 @@ export default async function ReceiptsPage() {
         </p>
       </div>
 
-      <ReceiptUploader userId={user.id} />
+      <ReceiptUploader householdId={defaultHouseholdId} userId={user.id} />
 
       {active.length > 0 ? (
         <section className="grid gap-4">
@@ -44,6 +49,7 @@ export default async function ReceiptsPage() {
               wallets={wallets}
               decimals={profile.currency_decimals}
               currencyCode={profile.default_currency}
+              householdId={defaultHouseholdId}
             />
           ))}
         </section>
@@ -62,6 +68,7 @@ export default async function ReceiptsPage() {
               wallets={wallets}
               decimals={profile.currency_decimals}
               currencyCode={profile.default_currency}
+              householdId={defaultHouseholdId}
             />
           ))}
         </section>

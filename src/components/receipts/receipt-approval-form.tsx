@@ -36,12 +36,14 @@ function newSplit(walletId = NO_WALLET, amount = ""): Split {
 }
 
 export function ReceiptApprovalForm({
+  householdId,
   receipt,
   envelopes,
   wallets,
   decimals,
   currencyCode,
 }: {
+  householdId: string
   receipt: Receipt
   envelopes: Envelope[]
   wallets: Wallet[]
@@ -164,7 +166,7 @@ export function ReceiptApprovalForm({
 
     startTransition(async () => {
       try {
-        await approveReceipt(fd)
+        await approveReceipt(householdId, fd)
         toast.success("Receipt approved")
       } catch {
         toast.error("Could not approve receipt")

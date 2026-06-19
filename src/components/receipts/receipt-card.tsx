@@ -91,12 +91,14 @@ export function ReceiptCard({
   wallets,
   decimals,
   currencyCode,
+  householdId,
 }: {
   receipt: Receipt
   envelopes: Envelope[]
   wallets: Wallet[]
   decimals: number
   currencyCode: string
+  householdId: string
 }) {
   const router = useRouter()
   const isReview = receipt.status === "done"
@@ -160,6 +162,7 @@ export function ReceiptCard({
 
         {isReview ? (
           <ReceiptApprovalForm
+            householdId={householdId}
             receipt={receipt}
             envelopes={envelopes}
             wallets={wallets}

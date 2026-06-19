@@ -5,11 +5,11 @@ import { revalidatePath } from "next/cache"
 import { parseAmountToMinor } from "@/lib/money"
 import { requireUser } from "@/lib/queries"
 
-export async function registerReceipt(storagePaths: string[]) {
+export async function registerReceipt(householdId: string, storagePaths: string[]) {
   const { supabase, user } = await requireUser()
   const { data, error } = await supabase
     .from("receipts")
-    .insert({ user_id: user.id, storage_paths: storagePaths, status: "pending" })
+    .insert({ user_id: user.id, household_id: householdId, storage_paths: storagePaths, status: "pending" })
     .select("id")
     .single()
   if (error) throw new Error(error.message)
@@ -50,7 +50,7 @@ function parseJsonArray<T>(raw: string): T[] {
   }
 }
 
-export async function approveReceipt(formData: FormData) {
+export async function approveReceipt(householdId: string, formData: FormData) {
   const { supabase, user } = await requireUser()
   const receiptId = String(formData.get("receipt_id"))
   const merchant = String(formData.get("merchant") ?? "")
@@ -99,6 +99,7 @@ export async function approveReceipt(formData: FormData) {
 
   const base = {
     user_id: user.id,
+    household_id: householdId,
     type: "expense" as const,
     merchant: merchant || null,
     occurred_at: occurredAtIso,

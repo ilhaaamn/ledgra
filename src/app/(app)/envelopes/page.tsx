@@ -15,6 +15,7 @@ import { Progress } from "@/components/ui/progress"
 import { formatMoney } from "@/lib/money"
 import {
   getEnvelopesWithSpend,
+  getHouseholds,
   getProfile,
   type EnvelopeSpend,
 } from "@/lib/queries"
@@ -31,10 +32,13 @@ const MAIN_CATEGORY_ORDER: { value: EnvelopeMainCategory; label: string }[] = [
 ]
 
 export default async function EnvelopesPage() {
-  const [envelopes, profile] = await Promise.all([
+  const [envelopes, profile, households] = await Promise.all([
     getEnvelopesWithSpend(),
     getProfile(),
+    getHouseholds(),
   ])
+
+  const defaultHouseholdId = households[0]?.id ?? ""
 
   const code = profile.default_currency
   const decimals = profile.currency_decimals
@@ -49,6 +53,7 @@ export default async function EnvelopesPage() {
           </p>
         </div>
         <EnvelopeDialog
+          householdId={defaultHouseholdId}
           mode="create"
           decimals={decimals}
           currencyCode={code}
@@ -73,6 +78,7 @@ export default async function EnvelopesPage() {
               </p>
             </div>
             <EnvelopeDialog
+              householdId={defaultHouseholdId}
               mode="create"
               decimals={decimals}
               currencyCode={code}
@@ -120,6 +126,7 @@ export default async function EnvelopesPage() {
                       envelopes={envelopes.filter((e) => e.id !== envelope.id)}
                       code={code}
                       decimals={decimals}
+                      householdId={defaultHouseholdId}
                     />
                   ))}
                 </div>
@@ -137,11 +144,13 @@ function EnvelopeCard({
   envelopes,
   code,
   decimals,
+  householdId,
 }: {
   envelope: EnvelopeSpend
   envelopes: EnvelopeSpend[]
   code: string
   decimals: number
+  householdId: string
 }) {
   const { name, monthly_limit_minor, spent_minor, rollover, color, emoticon } = envelope
   const over = monthly_limit_minor > 0 && spent_minor > monthly_limit_minor
@@ -173,6 +182,7 @@ function EnvelopeCard({
         <CardAction>
           <div className="flex gap-0.5">
             <EnvelopeDialog
+              householdId={householdId}
               mode="edit"
               envelope={envelope}
               decimals={decimals}

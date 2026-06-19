@@ -66,12 +66,14 @@ function todayInputValue() {
 }
 
 export function TransactionDialog({
+  householdId,
   envelopes,
   wallets,
   decimals,
   currencyCode,
   trigger,
 }: {
+  householdId: string
   envelopes: Envelope[]
   wallets: Wallet[]
   decimals: number
@@ -113,7 +115,7 @@ export function TransactionDialog({
       fd.set("occurred_at", values.occurred_at)
       fd.set("note", values.note)
       try {
-        await createTransaction(fd)
+        await createTransaction(householdId, fd)
         toast.success("Transaction added")
         form.reset()
         setOpen(false)
@@ -295,11 +297,13 @@ export function TransactionDialog({
 }
 
 export function TransactionDialogButton({
+  householdId,
   envelopes,
   wallets,
   decimals,
   currencyCode,
 }: {
+  householdId: string
   envelopes: Envelope[]
   wallets: Wallet[]
   decimals: number
@@ -307,6 +311,7 @@ export function TransactionDialogButton({
 }) {
   return (
     <TransactionDialog
+      householdId={householdId}
       envelopes={envelopes}
       wallets={wallets}
       decimals={decimals}

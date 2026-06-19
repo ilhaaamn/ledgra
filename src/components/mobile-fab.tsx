@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils"
 import type { Envelope, Wallet } from "@/lib/supabase/types"
 
 interface MobileFabProps {
+  householdId: string
   envelopes: Envelope[]
   wallets: Wallet[]
   decimals: number
@@ -17,6 +18,7 @@ interface MobileFabProps {
 }
 
 export function MobileFab({
+  householdId,
   envelopes,
   wallets,
   decimals,
@@ -46,6 +48,7 @@ export function MobileFab({
       <div className="fixed right-4 bottom-24 z-50 md:hidden">
         <div className="absolute bottom-full right-0 mb-3 flex flex-col gap-2 items-end">
           <TransactionDialog
+            householdId={householdId}
             envelopes={envelopes}
             wallets={wallets}
             decimals={decimals}

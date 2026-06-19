@@ -22,7 +22,7 @@ function parseMainCategory(value: string): EnvelopeMainCategory {
     : "spending"
 }
 
-export async function createEnvelope(formData: FormData) {
+export async function createEnvelope(householdId: string, formData: FormData) {
   const { supabase, user } = await requireUser()
   const profile = await getProfile()
   const decimals = profile.currency_decimals
@@ -47,6 +47,7 @@ export async function createEnvelope(formData: FormData) {
 
   const { error } = await supabase.from("envelopes").insert({
     user_id: user.id,
+    household_id: householdId,
     name,
     main_category,
     monthly_limit_minor,
@@ -60,7 +61,7 @@ export async function createEnvelope(formData: FormData) {
   revalidatePath("/dashboard")
 }
 
-export async function updateEnvelope(id: string, formData: FormData) {
+export async function updateEnvelope(householdId: string, id: string, formData: FormData) {
   const { supabase } = await requireUser()
   const profile = await getProfile()
   const decimals = profile.currency_decimals

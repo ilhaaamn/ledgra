@@ -9,6 +9,9 @@ import {
 import { createClient } from "@/lib/supabase/server"
 import type {
   Envelope,
+  Household,
+  HouseholdMember,
+  HouseholdWallet,
   Profile,
   Receipt,
   Transaction,
@@ -42,35 +45,128 @@ export async function getProfile(): Promise<Profile> {
   return created as Profile
 }
 
-export async function getEnvelopes(): Promise<Envelope[]> {
+export async function getHouseholds(): Promise<Household[]> {
+  const { supabase, user } = await requireUser()
+  const { data } = await supabase
+    .from("household_members")
+    .select("household_id")
+    .eq("user_id", user.id)
+
+  if (!data?.length) return []
+
+  const householdIds = data.map((m) => m.household_id)
+  const { data: households } = await supabase
+    .from("households")
+    .select("*")
+    .in("id", householdIds)
+    .order("created_at", { ascending: true })
+
+  return (households ?? []) as Household[]
+}
+
+export async function getHousehold(householdId: string): Promise<Household | null> {
   const { supabase } = await requireUser()
   const { data } = await supabase
-    .from("envelopes")
+    .from("households")
     .select("*")
-    .is("archived_at", null)
-    .order("created_at", { ascending: true })
-  return (data ?? []) as Envelope[]
+    .eq("id", householdId)
+    .maybeSingle()
+
+  return data as Household | null
+}
+
+export async function getHouseholdMembers(householdId: string): Promise<HouseholdMember[]> {
+  const { supabase } = await requireUser()
+  const { data } = await supabase
+    .from("household_members")
+    .select("*")
+    .eq("household_id", householdId)
+
+  return (data ?? []) as HouseholdMember[]
+}
+
+export async function getHouseholdWallets(householdId: string): Promise<HouseholdWallet[]> {
+  const { supabase } = await requireUser()
+  const { data } = await supabase
+    .from("household_wallets")
+    .select("*")
+    .eq("household_id", householdId)
+
+  return (data ?? []) as HouseholdWallet[]
 }
 
 export type EnvelopeSpend = Envelope & { spent_minor: number }
 
-export async function getEnvelopesWithSpend(
-  range?: DateRange,
-): Promise<EnvelopeSpend[]> {
-  const { supabase } = await requireUser()
-  const { start, end } = range ? dayRange(range) : monthRange()
-  const [{ data: envelopes }, { data: txns }] = await Promise.all([
-    supabase
+export async function getEnvelopes(householdId?: string): Promise<Envelope[]> {
+  const { supabase, user } = await requireUser()
+
+  if (householdId) {
+    const { data } = await supabase
       .from("envelopes")
       .select("*")
+      .eq("household_id", householdId)
       .is("archived_at", null)
-      .order("created_at", { ascending: true }),
-    supabase
-      .from("transactions")
-      .select("envelope_id, amount_minor, type")
-      .gte("occurred_at", start)
-      .lt("occurred_at", end)
-      .eq("type", "expense"),
+      .order("created_at", { ascending: true })
+    return (data ?? []) as Envelope[]
+  }
+
+  const { data: memberData } = await supabase
+    .from("household_members")
+    .select("household_id")
+    .eq("user_id", user.id)
+
+  if (!memberData?.length) return []
+
+  const householdIds = memberData.map((m) => m.household_id)
+  const { data } = await supabase
+    .from("envelopes")
+    .select("*")
+    .in("household_id", householdIds)
+    .is("archived_at", null)
+    .order("created_at", { ascending: true })
+
+  return (data ?? []) as Envelope[]
+}
+
+export async function getEnvelopesWithSpend(
+  range?: DateRange,
+  householdId?: string,
+): Promise<EnvelopeSpend[]> {
+  const { supabase, user } = await requireUser()
+  const { start, end } = range ? dayRange(range) : monthRange()
+
+  let envelopeQuery = supabase
+    .from("envelopes")
+    .select("*")
+    .is("archived_at", null)
+    .order("created_at", { ascending: true })
+
+  let txnQuery = supabase
+    .from("transactions")
+    .select("envelope_id, amount_minor, type")
+    .gte("occurred_at", start)
+    .lt("occurred_at", end)
+    .eq("type", "expense")
+
+  if (householdId) {
+    envelopeQuery = envelopeQuery.eq("household_id", householdId)
+    txnQuery = txnQuery.eq("household_id", householdId)
+  } else {
+    const { data: memberData } = await supabase
+      .from("household_members")
+      .select("household_id")
+      .eq("user_id", user.id)
+
+    const householdIds = (memberData ?? []).map((m) => m.household_id)
+    if (householdIds.length) {
+      envelopeQuery = envelopeQuery.in("household_id", householdIds)
+      txnQuery = txnQuery.in("household_id", householdIds)
+    }
+  }
+
+  const [{ data: envelopes }, { data: txns }] = await Promise.all([
+    envelopeQuery,
+    txnQuery,
   ])
 
   const spentByEnvelope = new Map<string, number>()
@@ -163,14 +259,31 @@ export async function getWalletsWithBalance(): Promise<WalletBalance[]> {
   })
 }
 
-export async function getMonthlyTotals(range?: DateRange) {
-  const { supabase } = await requireUser()
+export async function getMonthlyTotals(range?: DateRange, householdId?: string) {
+  const { supabase, user } = await requireUser()
   const { start, end } = range ? dayRange(range) : monthRange()
-  const { data } = await supabase
+
+  let query = supabase
     .from("transactions")
     .select("amount_minor, type")
     .gte("occurred_at", start)
     .lt("occurred_at", end)
+
+  if (householdId) {
+    query = query.eq("household_id", householdId)
+  } else {
+    const { data: memberData } = await supabase
+      .from("household_members")
+      .select("household_id")
+      .eq("user_id", user.id)
+
+    const householdIds = (memberData ?? []).map((m) => m.household_id)
+    if (householdIds.length) {
+      query = query.in("household_id", householdIds)
+    }
+  }
+
+  const { data } = await query
 
   let income = 0
   let expense = 0
@@ -184,17 +297,35 @@ export async function getMonthlyTotals(range?: DateRange) {
 export async function getRecentTransactions(
   limit = 50,
   range?: DateRange,
+  householdId?: string,
 ): Promise<Transaction[]> {
-  const { supabase } = await requireUser()
+  const { supabase, user } = await requireUser()
+
   let query = supabase
     .from("transactions")
     .select("*")
     .order("occurred_at", { ascending: false })
     .limit(limit)
+
   if (range) {
     const { start, end } = dayRange(range)
     query = query.gte("occurred_at", start).lt("occurred_at", end)
   }
+
+  if (householdId) {
+    query = query.eq("household_id", householdId)
+  } else {
+    const { data: memberData } = await supabase
+      .from("household_members")
+      .select("household_id")
+      .eq("user_id", user.id)
+
+    const householdIds = (memberData ?? []).map((m) => m.household_id)
+    if (householdIds.length) {
+      query = query.in("household_id", householdIds)
+    }
+  }
+
   const { data } = await query
   return (data ?? []) as Transaction[]
 }
@@ -209,12 +340,29 @@ export async function getReceiptById(id: string): Promise<Receipt | null> {
   return data as Receipt | null
 }
 
-export async function getPendingReceipts(): Promise<Receipt[]> {
-  const { supabase } = await requireUser()
-  const { data } = await supabase
+export async function getPendingReceipts(householdId?: string): Promise<Receipt[]> {
+  const { supabase, user } = await requireUser()
+
+  let query = supabase
     .from("receipts")
     .select("*")
     .order("created_at", { ascending: false })
+
+  if (householdId) {
+    query = query.eq("household_id", householdId)
+  } else {
+    const { data: memberData } = await supabase
+      .from("household_members")
+      .select("household_id")
+      .eq("user_id", user.id)
+
+    const householdIds = (memberData ?? []).map((m) => m.household_id)
+    if (householdIds.length) {
+      query = query.in("household_id", householdIds)
+    }
+  }
+
+  const { data } = await query
   return (data ?? []) as Receipt[]
 }
 
@@ -223,20 +371,37 @@ export type TrendPoint = { label: string; income: number; expense: number }
 const DAY_MS = 24 * 60 * 60 * 1000
 const DAILY_BUCKET_MAX_DAYS = 62
 
-export async function getTrend(range?: DateRange): Promise<TrendPoint[]> {
+export async function getTrend(range?: DateRange, householdId?: string): Promise<TrendPoint[]> {
   const now = new Date()
   const effective: DateRange = range ?? {
     from: new Date(now.getFullYear(), now.getMonth() - 5, 1),
     to: now,
   }
   const { start, end } = dayRange(effective)
-  const { supabase } = await requireUser()
-  const { data } = await supabase
+  const { supabase, user } = await requireUser()
+
+  let query = supabase
     .from("transactions")
     .select("amount_minor, type, occurred_at")
     .gte("occurred_at", start)
     .lt("occurred_at", end)
     .order("occurred_at", { ascending: true })
+
+  if (householdId) {
+    query = query.eq("household_id", householdId)
+  } else {
+    const { data: memberData } = await supabase
+      .from("household_members")
+      .select("household_id")
+      .eq("user_id", user.id)
+
+    const householdIds = (memberData ?? []).map((m) => m.household_id)
+    if (householdIds.length) {
+      query = query.in("household_id", householdIds)
+    }
+  }
+
+  const { data } = await query
 
   const spanDays = Math.round(
     (new Date(end).getTime() - new Date(start).getTime()) / DAY_MS,

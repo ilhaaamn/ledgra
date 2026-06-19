@@ -2,10 +2,13 @@ import { CircleUser, Wallet } from "lucide-react"
 import Link from "next/link"
 
 import { DesktopNav, MobileNav } from "@/components/app-nav"
+import { ChatPanel } from "@/components/chat/chat-panel"
+import { HouseholdSwitcherWrapper } from "@/components/household-switcher-wrapper"
 import { MobileFab } from "@/components/mobile-fab"
 import { SidebarFooter } from "@/components/sidebar-footer"
 import {
   getEnvelopes,
+  getHouseholds,
   getProfile,
   getWallets,
   requireUser,
@@ -17,10 +20,11 @@ export default async function AppLayout({
   children: React.ReactNode
 }) {
   await requireUser()
-  const [profile, envelopes, wallets] = await Promise.all([
+  const [profile, envelopes, wallets, households] = await Promise.all([
     getProfile(),
     getEnvelopes(),
     getWallets(),
+    getHouseholds(),
   ])
 
   return (
@@ -28,13 +32,16 @@ export default async function AppLayout({
       <aside className="glass text-sidebar-foreground hidden w-64 shrink-0 flex-col border-r border-foreground/5 py-5 md:flex md:h-dvh md:overflow-y-auto">
         <Link
           href="/dashboard"
-          className="mb-7 flex items-center gap-2.5 px-5 text-xl font-bold tracking-tight"
+          className="mb-4 flex items-center gap-2.5 px-5 text-xl font-bold tracking-tight"
         >
           <span className="bg-gradient-brand text-brand-foreground shadow-glow flex size-9 items-center justify-center rounded-2xl">
             <Wallet className="size-5" />
           </span>
           <span className="text-gradient-brand">Ledgra</span>
         </Link>
+        <div className="mb-4 px-3">
+          <HouseholdSwitcherWrapper households={households} />
+        </div>
         <DesktopNav />
         <SidebarFooter />
       </aside>
@@ -47,13 +54,16 @@ export default async function AppLayout({
             </span>
             <span className="text-gradient-brand">Ledgra</span>
           </Link>
-          <Link
-            href="/settings"
-            className="text-muted-foreground hover:text-foreground transition-colors"
-            aria-label="Settings"
-          >
-            <CircleUser className="size-6" />
-          </Link>
+          <div className="flex items-center gap-2">
+            <HouseholdSwitcherWrapper households={households} />
+            <Link
+              href="/settings"
+              className="text-muted-foreground hover:text-foreground transition-colors"
+              aria-label="Settings"
+            >
+              <CircleUser className="size-6" />
+            </Link>
+          </div>
         </header>
 
         <main className="flex-1 p-4 pb-24 md:p-6 md:pb-6">{children}</main>
@@ -61,11 +71,19 @@ export default async function AppLayout({
 
       <MobileNav />
       <MobileFab
+        householdId={households[0]?.id ?? ""}
         envelopes={envelopes}
         wallets={wallets}
         decimals={profile.currency_decimals}
         currencyCode={profile.default_currency}
       />
+      {households[0]?.id ? (
+        <ChatPanel householdId={households[0].id} />
+      ) : (
+        <div className="fixed left-4 bottom-24 z-50 bg-orange-500 text-white px-4 py-2 rounded-full text-sm">
+          No household - create one at /households/create
+        </div>
+      )}
     </div>
   )
 }

@@ -22,6 +22,26 @@ export type ReceiptLineItem = {
   envelope_id?: string | null
 }
 
+export type Household = {
+  id: string
+  name: string
+  invite_code: string
+  created_by: string
+  created_at: string
+  updated_at: string
+}
+
+export type HouseholdMember = {
+  household_id: string
+  user_id: string
+  joined_at: string
+}
+
+export type HouseholdWallet = {
+  household_id: string
+  wallet_id: string
+}
+
 export type Profile = {
   id: string
   display_name: string | null
@@ -35,6 +55,7 @@ export type Profile = {
 export type Envelope = {
   id: string
   user_id: string
+  household_id: string
   name: string
   main_category: EnvelopeMainCategory
   monthly_limit_minor: number
@@ -63,6 +84,7 @@ export type Wallet = {
 export type Transaction = {
   id: string
   user_id: string
+  household_id: string
   envelope_id: string | null
   wallet_id: string | null
   type: TransactionType
@@ -78,6 +100,7 @@ export type Transaction = {
 export type Receipt = {
   id: string
   user_id: string
+  household_id: string
   storage_paths: string[] | null
   status: ReceiptStatus
   merchant: string | null
@@ -95,6 +118,7 @@ export type Receipt = {
 export type Asset = {
   id: string
   user_id: string
+  household_id: string
   name: string
   kind: string
   quantity: number
@@ -120,6 +144,9 @@ export type Database = {
   public: {
     Tables: {
       profiles: TableDef<Profile>
+      households: TableDef<Household>
+      household_members: TableDef<HouseholdMember>
+      household_wallets: TableDef<HouseholdWallet>
       envelopes: TableDef<Envelope>
       wallets: TableDef<Wallet>
       transactions: TableDef<Transaction>

@@ -61,7 +61,7 @@ function SortableThumb({ entry, onRemove }: { entry: PhotoEntry; onRemove: () =>
   )
 }
 
-export function ReceiptUploader({ userId }: { userId: string }) {
+export function ReceiptUploader({ householdId, userId }: { householdId: string; userId: string }) {
   const router = useRouter()
   const [photos, setPhotos] = useState<PhotoEntry[]>([])
   const [busy, setBusy] = useState(false)
@@ -120,7 +120,7 @@ export function ReceiptUploader({ userId }: { userId: string }) {
         if (error) throw error
         uploaded.push(path)
       }
-      await registerReceipt(uploaded)
+      await registerReceipt(householdId, uploaded)
       toast.success("Receipt uploaded. Extracting details…")
       router.refresh()
       setPhotos([])

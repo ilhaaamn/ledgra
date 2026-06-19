@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils"
 import { formatMoney } from "@/lib/money"
 import {
   getEnvelopes,
+  getHouseholds,
   getProfile,
   getRecentTransactions,
   getWallets,
@@ -44,12 +45,16 @@ export default async function TransactionsPage({
 }: {
   searchParams: Promise<{ receipt_id?: string }>
 }) {
-  const [transactions, envelopes, wallets, profile] = await Promise.all([
-    getRecentTransactions(100),
-    getEnvelopes(),
-    getWallets(),
-    getProfile(),
-  ])
+  const [transactions, envelopes, wallets, profile, households] =
+    await Promise.all([
+      getRecentTransactions(100),
+      getEnvelopes(),
+      getWallets(),
+      getProfile(),
+      getHouseholds(),
+    ])
+
+  const defaultHouseholdId = households[0]?.id ?? ""
 
   const envelopeMap = new Map(envelopes.map((e) => [e.id, e.name]))
   const walletMap = new Map(wallets.map((w) => [w.id, w.name]))
@@ -97,6 +102,7 @@ export default async function TransactionsPage({
         </div>
         <div className="hidden md:block">
           <TransactionDialogButton
+            householdId={defaultHouseholdId}
             envelopes={envelopes}
             wallets={wallets}
             decimals={decimals}

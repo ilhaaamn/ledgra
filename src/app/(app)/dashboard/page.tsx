@@ -22,6 +22,7 @@ import { formatMoney } from "@/lib/money"
 import {
   getEnvelopes,
   getEnvelopesWithSpend,
+  getHouseholds,
   getMonthlyTotals,
   getProfile,
   getRecentTransactions,
@@ -39,7 +40,7 @@ export default async function DashboardPage({
   const { from, to } = await searchParams
   const range = parseDateRange(from, to)
   const { user } = await requireUser()
-  const [profile, totals, envelopes, trend, recent, allEnvelopes, wallets] =
+  const [profile, totals, envelopes, trend, recent, allEnvelopes, wallets, households] =
     await Promise.all([
       getProfile(),
       getMonthlyTotals(range),
@@ -48,7 +49,10 @@ export default async function DashboardPage({
       getRecentTransactions(6, range),
       getEnvelopes(),
       getWallets(),
+      getHouseholds(),
     ])
+
+  const defaultHouseholdId = households[0]?.id ?? ""
 
   const code = profile.default_currency
   const decimals = profile.currency_decimals
@@ -76,6 +80,7 @@ export default async function DashboardPage({
         <div className="flex flex-wrap items-center gap-3">
           <DateRangePicker selected={range} />
           <TransactionDialog
+            householdId={defaultHouseholdId}
             envelopes={allEnvelopes}
             wallets={wallets}
             decimals={decimals}

@@ -85,6 +85,37 @@ export async function getHouseholdMembers(householdId: string): Promise<Househol
   return (data ?? []) as HouseholdMember[]
 }
 
+export type HouseholdMemberWithProfile = HouseholdMember & {
+  display_name: string | null
+  email: string | null
+}
+
+export async function getHouseholdMembersWithProfiles(
+  householdId: string,
+): Promise<HouseholdMemberWithProfile[]> {
+  const { supabase } = await requireUser()
+  const { data: members } = await supabase
+    .from("household_members")
+    .select("household_id, user_id, joined_at")
+    .eq("household_id", householdId)
+
+  if (!members?.length) return []
+
+  const userIds = members.map((m) => m.user_id)
+  const { data: profiles } = await supabase
+    .from("profiles")
+    .select("id, display_name")
+    .in("id", userIds)
+
+  const profileMap = new Map((profiles ?? []).map((p) => [p.id, p.display_name]))
+
+  return members.map((m) => ({
+    ...m,
+    display_name: profileMap.get(m.user_id) ?? null,
+    email: null,
+  }))
+}
+
 export async function getHouseholdWallets(householdId: string): Promise<HouseholdWallet[]> {
   const { supabase } = await requireUser()
   const { data } = await supabase
@@ -131,6 +162,7 @@ export async function getEnvelopes(householdId?: string): Promise<Envelope[]> {
 export async function getEnvelopesWithSpend(
   range?: DateRange,
   householdId?: string,
+  userId?: string,
 ): Promise<EnvelopeSpend[]> {
   const { supabase, user } = await requireUser()
   const { start, end } = range ? dayRange(range) : monthRange()
@@ -162,6 +194,10 @@ export async function getEnvelopesWithSpend(
       envelopeQuery = envelopeQuery.in("household_id", householdIds)
       txnQuery = txnQuery.in("household_id", householdIds)
     }
+  }
+
+  if (userId) {
+    txnQuery = txnQuery.eq("user_id", userId)
   }
 
   const [{ data: envelopes }, { data: txns }] = await Promise.all([
@@ -259,7 +295,11 @@ export async function getWalletsWithBalance(): Promise<WalletBalance[]> {
   })
 }
 
-export async function getMonthlyTotals(range?: DateRange, householdId?: string) {
+export async function getMonthlyTotals(
+  range?: DateRange,
+  householdId?: string,
+  userId?: string,
+) {
   const { supabase, user } = await requireUser()
   const { start, end } = range ? dayRange(range) : monthRange()
 
@@ -283,6 +323,10 @@ export async function getMonthlyTotals(range?: DateRange, householdId?: string) 
     }
   }
 
+  if (userId) {
+    query = query.eq("user_id", userId)
+  }
+
   const { data } = await query
 
   let income = 0
@@ -298,6 +342,7 @@ export async function getRecentTransactions(
   limit = 50,
   range?: DateRange,
   householdId?: string,
+  userId?: string,
 ): Promise<Transaction[]> {
   const { supabase, user } = await requireUser()
 
@@ -324,6 +369,10 @@ export async function getRecentTransactions(
     if (householdIds.length) {
       query = query.in("household_id", householdIds)
     }
+  }
+
+  if (userId) {
+    query = query.eq("user_id", userId)
   }
 
   const { data } = await query
@@ -371,7 +420,11 @@ export type TrendPoint = { label: string; income: number; expense: number }
 const DAY_MS = 24 * 60 * 60 * 1000
 const DAILY_BUCKET_MAX_DAYS = 62
 
-export async function getTrend(range?: DateRange, householdId?: string): Promise<TrendPoint[]> {
+export async function getTrend(
+  range?: DateRange,
+  householdId?: string,
+  userId?: string,
+): Promise<TrendPoint[]> {
   const now = new Date()
   const effective: DateRange = range ?? {
     from: new Date(now.getFullYear(), now.getMonth() - 5, 1),
@@ -399,6 +452,10 @@ export async function getTrend(range?: DateRange, householdId?: string): Promise
     if (householdIds.length) {
       query = query.in("household_id", householdIds)
     }
+  }
+
+  if (userId) {
+    query = query.eq("user_id", userId)
   }
 
   const { data } = await query

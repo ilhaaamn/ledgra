@@ -6,7 +6,7 @@ import { parseAmountToMinor } from "@/lib/money"
 import { getProfile, getReceiptById, requireUser } from "@/lib/queries"
 import type { Receipt, TransactionType } from "@/lib/supabase/types"
 
-export async function createTransaction(householdId: string, formData: FormData) {
+export async function createTransaction(formData: FormData) {
   const { supabase, user } = await requireUser()
   const profile = await getProfile()
   const decimals = profile.currency_decimals
@@ -17,6 +17,9 @@ export async function createTransaction(householdId: string, formData: FormData)
 
   const merchant = String(formData.get("merchant") ?? "").trim() || null
   const note = String(formData.get("note") ?? "").trim() || null
+
+  const householdRaw = String(formData.get("household_id") ?? "").trim()
+  const household_id = householdRaw
 
   const envelopeRaw = String(formData.get("envelope_id") ?? "").trim()
   const envelope_id = envelopeRaw || null
@@ -31,7 +34,7 @@ export async function createTransaction(householdId: string, formData: FormData)
 
   await supabase.from("transactions").insert({
     user_id: user.id,
-    household_id: householdId,
+    household_id,
     type,
     amount_minor,
     merchant,
@@ -45,8 +48,10 @@ export async function createTransaction(householdId: string, formData: FormData)
   revalidatePath("/transactions")
   revalidatePath("/dashboard")
   revalidatePath("/wallets")
-  revalidatePath(`/${householdId}/dashboard`)
-  revalidatePath(`/${householdId}/transactions`)
+  if (household_id) {
+    revalidatePath(`/${household_id}/dashboard`)
+    revalidatePath(`/${household_id}/transactions`)
+  }
 }
 
 export async function deleteTransaction(id: string) {

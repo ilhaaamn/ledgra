@@ -3,6 +3,7 @@ import Link from "next/link"
 
 import { BreakdownChart } from "@/components/dashboard/breakdown-chart"
 import { DateRangePicker } from "@/components/dashboard/date-range-picker"
+import { HouseholdFilter } from "@/components/dashboard/household-filter"
 import { RealtimeRefresh } from "@/components/dashboard/realtime-refresh"
 import { RecentTransactions } from "@/components/dashboard/recent-transactions"
 import { TrendChart } from "@/components/dashboard/trend-chart"
@@ -35,19 +36,20 @@ import { cn } from "@/lib/utils"
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; to?: string }>
+  searchParams: Promise<{ from?: string; to?: string; household?: string }>
 }) {
-  const { from, to } = await searchParams
+  const { from, to, household } = await searchParams
   const range = parseDateRange(from, to)
   const { user } = await requireUser()
+  const householdId = household || undefined
   const [profile, totals, envelopes, trend, recent, allEnvelopes, wallets, households] =
     await Promise.all([
       getProfile(),
-      getMonthlyTotals(range),
-      getEnvelopesWithSpend(range),
-      getTrend(range),
-      getRecentTransactions(6, range),
-      getEnvelopes(),
+      getMonthlyTotals(range, householdId),
+      getEnvelopesWithSpend(range, householdId),
+      getTrend(range, householdId),
+      getRecentTransactions(6, range, householdId),
+      getEnvelopes(householdId),
       getWallets(),
       getHouseholds(),
     ])
@@ -78,9 +80,11 @@ export default async function DashboardPage({
           <p className="text-muted-foreground text-sm">{rangeLabel(range)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          <HouseholdFilter households={households} selected={household ?? null} />
           <DateRangePicker selected={range} />
           <TransactionDialog
             householdId={defaultHouseholdId}
+            households={households}
             envelopes={allEnvelopes}
             wallets={wallets}
             decimals={decimals}

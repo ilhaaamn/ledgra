@@ -7,13 +7,19 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { ChatMessages } from "./chat-messages"
 import { ChatInput } from "./chat-input"
 import { ChatTrigger } from "./chat-trigger"
+import type { Envelope, Household, Wallet } from "@/lib/supabase/types"
 
 interface ChatPanelProps {
   householdId: string
+  households: Household[]
+  envelopes: Envelope[]
+  wallets: Wallet[]
+  decimals: number
+  currencyCode: string
 }
 
-export function ChatPanel({ householdId }: ChatPanelProps) {
-  const { messages, sendMessage, status, error } = useChat({
+export function ChatPanel({ householdId, households, envelopes, wallets, decimals, currencyCode }: ChatPanelProps) {
+  const { messages, sendMessage, status, error, addToolResult } = useChat({
     transport: new DefaultChatTransport({
       body: { householdId },
     }),
@@ -51,7 +57,7 @@ export function ChatPanel({ householdId }: ChatPanelProps) {
     <>
       <ChatTrigger onClick={toggleChat} />
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="right" className="flex w-full flex-col sm:max-w-md">
+        <SheetContent side="right" className="flex h-full w-full flex-col sm:max-w-md !w-full">
           <SheetHeader>
             <SheetTitle>Ledgra AI</SheetTitle>
           </SheetHeader>
@@ -60,6 +66,13 @@ export function ChatPanel({ householdId }: ChatPanelProps) {
             isLoading={isLoading}
             error={error}
             onSuggestionClick={handleSuggestionClick}
+            householdId={householdId}
+            households={households}
+            envelopes={envelopes}
+            wallets={wallets}
+            decimals={decimals}
+            currencyCode={currencyCode}
+            addToolResult={addToolResult}
           />
           <ChatInput onSend={handleSend} disabled={isLoading} />
         </SheetContent>

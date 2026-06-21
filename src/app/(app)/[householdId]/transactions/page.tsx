@@ -1,1 +1,89 @@
-export { default } from "../../transactions/page"
+import { Suspense } from "react"
+
+import { ActivityFilters } from "@/components/transactions/activity-filters"
+import { TransactionDialogButton } from "@/components/transactions/transaction-dialog"
+import { TransactionSheetOpener } from "@/components/transactions/transaction-sheet-opener"
+import {
+  getEnvelopes,
+  getHousehold,
+  getHouseholdMembersWithProfiles,
+  getHouseholds,
+  getProfile,
+  getRecentTransactions,
+  getWallets,
+} from "@/lib/queries"
+
+export default async function HouseholdTransactionsPage({
+  params,
+}: {
+  params: Promise<{ householdId: string }>
+}) {
+  const { householdId } = await params
+
+  const [household, transactions, envelopes, wallets, profile, households, members] =
+    await Promise.all([
+      getHousehold(householdId),
+      getRecentTransactions(100, undefined, householdId),
+      getEnvelopes(householdId),
+      getWallets(),
+      getProfile(),
+      getHouseholds(),
+      getHouseholdMembersWithProfiles(householdId),
+    ])
+
+  if (!household) return null
+
+  const defaultHouseholdId = householdId
+
+  const envelopeMap = new Map(envelopes.map((e) => [e.id, e.name]))
+  const walletMap = new Map(wallets.map((w) => [w.id, w.name]))
+  const householdMap = new Map(households.map((h) => [h.id, h.name]))
+  const memberMap = new Map(members.map((m) => [m.user_id, m.display_name ?? "Unknown"]))
+  const currencyCode = profile.default_currency
+  const decimals = profile.currency_decimals
+
+  return (
+    <div className="mx-auto w-full max-w-4xl space-y-6">
+      <Suspense>
+        <TransactionSheetOpener
+          transactions={transactions}
+          envelopeMap={envelopeMap}
+          walletMap={walletMap}
+          currencyCode={currencyCode}
+          decimals={decimals}
+        />
+      </Suspense>
+      <div className="flex items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-gradient-brand text-3xl font-bold tracking-tight">
+            {household.name} — Activity
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            Transactions for {household.name}.
+          </p>
+        </div>
+        <div className="hidden md:block">
+          <TransactionDialogButton
+            householdId={defaultHouseholdId}
+            households={households}
+            envelopes={envelopes}
+            wallets={wallets}
+            decimals={decimals}
+            currencyCode={currencyCode}
+          />
+        </div>
+      </div>
+
+      <ActivityFilters
+        transactions={transactions}
+        members={members}
+        envelopeMap={envelopeMap}
+        walletMap={walletMap}
+        householdMap={householdMap}
+        memberMap={memberMap}
+        currencyCode={currencyCode}
+        decimals={decimals}
+      />
+    </div>
+  )
+}

@@ -5,14 +5,9 @@ import { createClient } from "@/lib/supabase/server"
 import { getEnvelopesWithSpend } from "@/lib/queries"
 import { formatMoney } from "@/lib/money"
 
-export function createTransactionTool(
-  userId: string,
-  householdId: string,
-  decimals: number,
-  currencyCode: string,
-) {
+export function createTransactionTool() {
   return tool({
-    description: "Create a new financial transaction (income or expense)",
+    description: "Extract and prepare a new financial transaction (income or expense) for user confirmation",
     inputSchema: z.object({
       type: z.enum(["income", "expense"]).describe("Transaction type"),
       amount: z.number().positive().describe("Amount in major units (e.g., 5.500)"),
@@ -26,50 +21,6 @@ export function createTransactionTool(
         .optional()
         .describe("Transaction date (ISO format)"),
     }),
-    execute: async ({
-      type,
-      amount,
-      merchant,
-      note,
-      envelopeId,
-      walletId,
-      occurredAt,
-    }) => {
-      const supabase = await createClient()
-      const amount_minor = Math.round(amount * 10 ** decimals)
-
-      const { data, error } = await supabase
-        .from("transactions")
-        .insert({
-          user_id: userId,
-          household_id: householdId,
-          type,
-          amount_minor,
-          merchant: merchant || null,
-          note: note || null,
-          envelope_id: envelopeId || null,
-          wallet_id: walletId || null,
-          occurred_at: occurredAt || new Date().toISOString(),
-          source: "manual",
-        })
-        .select("id, amount_minor, type, merchant, occurred_at")
-        .single()
-
-      if (error) {
-        return { success: false, error: error.message }
-      }
-
-      return {
-        success: true,
-        transaction: {
-          id: data.id,
-          type: data.type,
-          amount: formatMoney(data.amount_minor, currencyCode, decimals),
-          merchant: data.merchant,
-          occurred_at: data.occurred_at,
-        },
-      }
-    },
   })
 }
 

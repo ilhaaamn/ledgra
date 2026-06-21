@@ -3,6 +3,7 @@ import Link from "next/link"
 
 import { BreakdownChart } from "@/components/dashboard/breakdown-chart"
 import { DateRangePicker } from "@/components/dashboard/date-range-picker"
+import { MemberFilter } from "@/components/dashboard/member-filter"
 import { RecentTransactions } from "@/components/dashboard/recent-transactions"
 import { TrendChart } from "@/components/dashboard/trend-chart"
 import { Button } from "@/components/ui/button"
@@ -21,6 +22,7 @@ import {
   getEnvelopes,
   getEnvelopesWithSpend,
   getHousehold,
+  getHouseholdMembersWithProfiles,
   getMonthlyTotals,
   getProfile,
   getRecentTransactions,
@@ -34,22 +36,24 @@ export default async function HouseholdDashboardPage({
   searchParams,
 }: {
   params: Promise<{ householdId: string }>
-  searchParams: Promise<{ from?: string; to?: string }>
+  searchParams: Promise<{ from?: string; to?: string; member?: string }>
 }) {
   const { householdId } = await params
-  const { from, to } = await searchParams
+  const { from, to, member } = await searchParams
   const range = parseDateRange(from, to)
+  const userId = member || undefined
 
-  const [household, profile, totals, envelopes, trend, recent, allEnvelopes, wallets] =
+  const [household, profile, totals, envelopes, trend, recent, allEnvelopes, wallets, members] =
     await Promise.all([
       getHousehold(householdId),
       getProfile(),
-      getMonthlyTotals(range, householdId),
-      getEnvelopesWithSpend(range, householdId),
-      getTrend(range, householdId),
-      getRecentTransactions(6, range, householdId),
+      getMonthlyTotals(range, householdId, userId),
+      getEnvelopesWithSpend(range, householdId, userId),
+      getTrend(range, householdId, userId),
+      getRecentTransactions(6, range, householdId, userId),
       getEnvelopes(householdId),
       getWallets(),
+      getHouseholdMembersWithProfiles(householdId),
     ])
 
   if (!household) return null
@@ -76,6 +80,7 @@ export default async function HouseholdDashboardPage({
           <p className="text-muted-foreground text-sm">{rangeLabel(range)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          <MemberFilter members={members} selected={member ?? null} />
           <DateRangePicker selected={range} />
           <Button asChild variant="outline" size="sm">
             <Link href={`/${householdId}/settings`}>Settings</Link>

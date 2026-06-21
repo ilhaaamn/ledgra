@@ -66,12 +66,7 @@ export async function POST(request: Request) {
     system: systemPrompt,
     messages: await convertToModelMessages(messages),
     tools: {
-      createTransaction: createTransactionTool(
-        user.id,
-        householdId,
-        profile.currency_decimals,
-        profile.default_currency,
-      ),
+      createTransaction: createTransactionTool(),
       querySpending: querySpendingTool(
         householdId,
         profile.currency_decimals,

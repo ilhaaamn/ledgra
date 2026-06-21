@@ -55,9 +55,9 @@ RECENT TRANSACTIONS:
 ${recentTxnList || "No recent transactions"}
 
 RULES:
-- Always confirm before creating transactions (show the details and ask for confirmation)
+- When user wants to add a transaction, call the createTransaction tool directly with extracted details. Do NOT ask for confirmation - the tool handles it.
 - Use the exact currency format (${default_currency} with ${currency_decimals} decimals)
-- When unsure about envelope, suggest options from the list and ask
+- When unsure about envelope, use the best match from the list. Only ask if truly ambiguous.
 - Be concise, financial-focused, friendly
 - Show data in formatted cards when available
 - If the user asks something unrelated to finance, politely redirect them

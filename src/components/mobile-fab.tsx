@@ -7,10 +7,11 @@ import Link from "next/link"
 import { TransactionDialog } from "@/components/transactions/transaction-dialog"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import type { Envelope, Wallet } from "@/lib/supabase/types"
+import type { Envelope, Household, Wallet } from "@/lib/supabase/types"
 
 interface MobileFabProps {
   householdId: string
+  households: Household[]
   envelopes: Envelope[]
   wallets: Wallet[]
   decimals: number
@@ -19,6 +20,7 @@ interface MobileFabProps {
 
 export function MobileFab({
   householdId,
+  households,
   envelopes,
   wallets,
   decimals,
@@ -45,10 +47,11 @@ export function MobileFab({
         aria-hidden
       />
 
-      <div className="fixed right-4 bottom-24 z-50 md:hidden">
-        <div className="absolute bottom-full right-0 mb-3 flex flex-col gap-2 items-end">
+      <div className="fixed left-1/2 -translate-x-1/2 bottom-8 z-50 md:hidden">
+        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 flex flex-col gap-2 items-center">
           <TransactionDialog
             householdId={householdId}
+            households={households}
             envelopes={envelopes}
             wallets={wallets}
             decimals={decimals}
@@ -93,7 +96,7 @@ export function MobileFab({
         <Button
           size="icon"
           className={cn(
-            "size-14 rounded-full shadow-glow transition-transform duration-200",
+            "size-14 rounded-full shadow-glow ring-4 ring-background transition-transform duration-200",
             open && "rotate-45",
           )}
           onClick={() => setOpen(!open)}

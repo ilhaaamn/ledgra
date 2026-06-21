@@ -15,7 +15,7 @@ export function ChatTrigger({ onClick, className }: ChatTriggerProps) {
       onClick={onClick}
       size="icon-lg"
       className={cn(
-        "fixed left-4 bottom-24 z-50 rounded-full shadow-lg md:left-auto md:right-6 md:bottom-6",
+        "fixed right-4 bottom-24 z-50 rounded-full shadow-lg md:right-6 md:bottom-6",
         "bg-gradient-to-br from-brand to-brand-accent hover:opacity-90",
         className,
       )}

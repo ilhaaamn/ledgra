@@ -35,7 +35,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import type { Envelope, Wallet } from "@/lib/supabase/types"
+import type { Envelope, Household, Wallet } from "@/lib/supabase/types"
 
 const NONE_ENVELOPE = "none"
 const NONE_WALLET = "none"
@@ -50,6 +50,7 @@ const schema = z.object({
       return !Number.isNaN(n) && n > 0
     }, "Enter an amount greater than zero"),
   merchant: z.string(),
+  household_id: z.string().min(1, "Select a household"),
   envelope_id: z.string(),
   wallet_id: z.string(),
   occurred_at: z.string().min(1, "Pick a date"),
@@ -67,6 +68,7 @@ function todayInputValue() {
 
 export function TransactionDialog({
   householdId,
+  households,
   envelopes,
   wallets,
   decimals,
@@ -74,6 +76,7 @@ export function TransactionDialog({
   trigger,
 }: {
   householdId: string
+  households: Household[]
   envelopes: Envelope[]
   wallets: Wallet[]
   decimals: number
@@ -89,6 +92,7 @@ export function TransactionDialog({
       type: "expense",
       amount: "",
       merchant: "",
+      household_id: householdId,
       envelope_id: NONE_ENVELOPE,
       wallet_id: NONE_WALLET,
       occurred_at: todayInputValue(),
@@ -104,6 +108,7 @@ export function TransactionDialog({
       fd.set("type", values.type)
       fd.set("amount", values.amount)
       fd.set("merchant", values.merchant)
+      fd.set("household_id", values.household_id)
       fd.set(
         "envelope_id",
         values.envelope_id === NONE_ENVELOPE ? "" : values.envelope_id,
@@ -115,7 +120,7 @@ export function TransactionDialog({
       fd.set("occurred_at", values.occurred_at)
       fd.set("note", values.note)
       try {
-        await createTransaction(householdId, fd)
+        await createTransaction(fd)
         toast.success("Transaction added")
         form.reset()
         setOpen(false)
@@ -192,6 +197,31 @@ export function TransactionDialog({
                   <FormControl>
                     <Input placeholder="e.g. Whole Foods" {...field} />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="household_id"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Household</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {households.map((h) => (
+                        <SelectItem key={h.id} value={h.id}>
+                          {h.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <FormMessage />
                 </FormItem>
               )}
@@ -298,12 +328,14 @@ export function TransactionDialog({
 
 export function TransactionDialogButton({
   householdId,
+  households,
   envelopes,
   wallets,
   decimals,
   currencyCode,
 }: {
   householdId: string
+  households: Household[]
   envelopes: Envelope[]
   wallets: Wallet[]
   decimals: number
@@ -312,6 +344,7 @@ export function TransactionDialogButton({
   return (
     <TransactionDialog
       householdId={householdId}
+      households={households}
       envelopes={envelopes}
       wallets={wallets}
       decimals={decimals}

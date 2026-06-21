@@ -1,4 +1,4 @@
-import { CircleUser, Wallet } from "lucide-react"
+import { Wallet } from "lucide-react"
 import Link from "next/link"
 
 import { DesktopNav, MobileNav } from "@/components/app-nav"
@@ -56,13 +56,6 @@ export default async function AppLayout({
           </Link>
           <div className="flex items-center gap-2">
             <HouseholdSwitcherWrapper households={households} />
-            <Link
-              href="/settings"
-              className="text-muted-foreground hover:text-foreground transition-colors"
-              aria-label="Settings"
-            >
-              <CircleUser className="size-6" />
-            </Link>
           </div>
         </header>
 
@@ -72,13 +65,21 @@ export default async function AppLayout({
       <MobileNav />
       <MobileFab
         householdId={households[0]?.id ?? ""}
+        households={households}
         envelopes={envelopes}
         wallets={wallets}
         decimals={profile.currency_decimals}
         currencyCode={profile.default_currency}
       />
       {households[0]?.id ? (
-        <ChatPanel householdId={households[0].id} />
+        <ChatPanel
+          householdId={households[0].id}
+          households={households}
+          envelopes={envelopes}
+          wallets={wallets}
+          decimals={profile.currency_decimals}
+          currencyCode={profile.default_currency}
+        />
       ) : (
         <div className="fixed left-4 bottom-24 z-50 bg-orange-500 text-white px-4 py-2 rounded-full text-sm">
           No household - create one at /households/create

@@ -2,15 +2,29 @@
 
 import { useEffect, useRef } from "react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Bot, User } from "lucide-react"
+import { Bot, Check, User } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { UIMessage } from "ai"
+import { TransactionConfirmationCard } from "./transaction-confirmation-card"
+import type { Envelope, Household, Wallet } from "@/lib/supabase/types"
 
 interface ChatMessagesProps {
   messages: UIMessage[]
   isLoading?: boolean
   error?: Error
   onSuggestionClick?: (suggestion: string) => void
+  householdId: string
+  households: Household[]
+  envelopes: Envelope[]
+  wallets: Wallet[]
+  decimals: number
+  currencyCode: string
+  addToolResult: (args: {
+    tool: string
+    toolCallId: string
+    output: unknown
+    state?: "output-available"
+  }) => void
 }
 
 export function ChatMessages({
@@ -18,6 +32,13 @@ export function ChatMessages({
   isLoading,
   error,
   onSuggestionClick,
+  householdId,
+  households,
+  envelopes,
+  wallets,
+  decimals,
+  currencyCode,
+  addToolResult,
 }: ChatMessagesProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
 
@@ -57,7 +78,17 @@ export function ChatMessages({
         </div>
       )}
       {messages.map((message) => (
-        <MessageBubble key={message.id} message={message} />
+        <MessageBubble
+          key={message.id}
+          message={message}
+          householdId={householdId}
+          households={households}
+          envelopes={envelopes}
+          wallets={wallets}
+          decimals={decimals}
+          currencyCode={currencyCode}
+          addToolResult={addToolResult}
+        />
       ))}
       {error && (
         <div className="flex gap-3 py-3">
@@ -87,13 +118,90 @@ export function ChatMessages({
   )
 }
 
-function MessageBubble({ message }: { message: UIMessage }) {
+function MessageBubble({
+  message,
+  householdId,
+  households,
+  envelopes,
+  wallets,
+  decimals,
+  currencyCode,
+  addToolResult,
+}: {
+  message: UIMessage
+  householdId: string
+  households: Household[]
+  envelopes: Envelope[]
+  wallets: Wallet[]
+  decimals: number
+  currencyCode: string
+  addToolResult: (args: {
+    tool: string
+    toolCallId: string
+    output: unknown
+    state?: "output-available"
+  }) => void
+}) {
   const isUser = message.role === "user"
 
-  const textContent = message.parts
-    ?.filter((part) => part.type === "text")
-    .map((part) => (part.type === "text" ? part.text : ""))
-    .join("") || ""
+  const toolParts =
+    message.parts?.filter(
+      (part) =>
+        part.type.startsWith("tool-") &&
+        part.type === "tool-createTransaction",
+    ) ?? []
+
+  const hasPendingConfirmation = toolParts.some(
+    (part) =>
+      "state" in part && part.state === "input-available",
+  )
+
+  const textContent =
+    message.parts
+      ?.filter((part) => part.type === "text")
+      .map((part) => (part.type === "text" ? part.text : ""))
+      .join("") || ""
+
+  if (hasPendingConfirmation && !isUser) {
+    const toolPart = toolParts.find(
+      (part) => "state" in part && part.state === "input-available",
+    )
+    if (toolPart && "input" in toolPart) {
+      const input = toolPart.input as {
+        type: "income" | "expense"
+        amount: number
+        merchant?: string
+        note?: string
+        envelopeId?: string
+        walletId?: string
+        occurredAt?: string
+      }
+      return (
+        <div className="flex gap-3 py-3">
+          <Avatar className="size-8">
+            <AvatarFallback>
+              <Bot className="size-4" />
+            </AvatarFallback>
+          </Avatar>
+          <TransactionConfirmationCard
+            data={input}
+            toolCallId={
+              "toolCallId" in toolPart
+                ? (toolPart.toolCallId as string)
+                : ""
+            }
+            householdId={householdId}
+            households={households}
+            envelopes={envelopes}
+            wallets={wallets}
+            decimals={decimals}
+            currencyCode={currencyCode}
+            addToolResult={addToolResult}
+          />
+        </div>
+      )
+    }
+  }
 
   return (
     <div
@@ -115,7 +223,24 @@ function MessageBubble({ message }: { message: UIMessage }) {
             : "bg-muted text-foreground",
         )}
       >
-        <p className="whitespace-pre-wrap text-sm">{textContent}</p>
+        {textContent && (
+          <p className="whitespace-pre-wrap text-sm">{textContent}</p>
+        )}
+        {toolParts.map((part) => {
+          if (!("state" in part)) return null
+          if (part.state === "output-available") {
+            return (
+              <div
+                key={"toolCallId" in part ? part.toolCallId : undefined}
+                className="flex items-center gap-1.5 text-sm text-green-600 dark:text-green-400"
+              >
+                <Check className="size-3.5" />
+                <span>Transaction saved</span>
+              </div>
+            )
+          }
+          return null
+        })}
       </div>
     </div>
   )

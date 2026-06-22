@@ -8,6 +8,7 @@ import { TransactionDetailSheet } from "@/components/transactions/transaction-de
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { SwipeableRow } from "@/components/ui/swipeable-row"
 import {
   Select,
   SelectContent,
@@ -313,53 +314,64 @@ export function ActivityFilters({
 
           <div className="grid gap-2 md:hidden">
             {filtered.map((t) => (
-              <div
+              <SwipeableRow
                 key={t.id}
-                className="bg-card flex items-center gap-3 rounded-lg p-3 ring-1 ring-foreground/10"
+                action={
+                  <DeleteTransactionDialog
+                    transaction={t}
+                    trigger={
+                      <Button
+                        variant="destructive"
+                        className="h-full w-full rounded-none"
+                      >
+                        <Trash2 className="size-5" />
+                        <span className="sr-only">Delete</span>
+                      </Button>
+                    }
+                  />
+                }
               >
-                <div className="min-w-0 flex-1">
-                  <span className="truncate text-sm font-medium">
-                    {label(t)}
-                  </span>
-                  <p className="text-muted-foreground mt-0.5 truncate text-xs">
-                    {formatShortDate(t.occurred_at)} ·{" "}
-                    {showHouseholdFilter ? householdName(t) : memberName(t)} · {envelopeName(t)}
-                  </p>
-                </div>
-                <span
-                  className={cn(
-                    "shrink-0 text-sm font-medium tabular-nums",
-                    t.type === "income" && "text-emerald-600",
-                  )}
-                >
-                  {signedAmount(t)}
-                </span>
-                <TransactionDetailSheet
-                  transaction={t}
-                  envelopeName={envelopeName(t)}
-                  walletName={walletName(t)}
-                  currency={currencyCode}
-                  decimals={decimals}
-                  trigger={
-                    <Button variant="ghost" size="sm" className="shrink-0 text-xs">
-                      See more
-                    </Button>
-                  }
-                />
-                <DeleteTransactionDialog
-                  transaction={t}
-                  trigger={
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="text-muted-foreground shrink-0"
+                <div className="bg-card rounded-lg p-3 ring-1 ring-foreground/10">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                      {label(t)}
+                    </span>
+                    <span
+                      className={cn(
+                        "shrink-0 text-sm font-medium tabular-nums",
+                        t.type === "income" && "text-emerald-600",
+                      )}
                     >
-                      <Trash2 />
-                      <span className="sr-only">Delete</span>
-                    </Button>
-                  }
-                />
-              </div>
+                      {signedAmount(t)}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex items-center justify-between gap-2">
+                    <p className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
+                      {formatShortDate(t.occurred_at)} ·{" "}
+                      {showHouseholdFilter
+                        ? householdName(t)
+                        : memberName(t)}{" "}
+                      · {envelopeName(t)}
+                    </p>
+                    <TransactionDetailSheet
+                      transaction={t}
+                      envelopeName={envelopeName(t)}
+                      walletName={walletName(t)}
+                      currency={currencyCode}
+                      decimals={decimals}
+                      trigger={
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="shrink-0 text-xs"
+                        >
+                          See more
+                        </Button>
+                      }
+                    />
+                  </div>
+                </div>
+              </SwipeableRow>
             ))}
           </div>
         </>

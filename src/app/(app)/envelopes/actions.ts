@@ -58,7 +58,9 @@ export async function createEnvelope(householdId: string, formData: FormData) {
   if (error) throw new Error(error.message)
 
   revalidatePath("/envelopes")
+  revalidatePath(`/${householdId}/envelopes`)
   revalidatePath("/dashboard")
+  revalidatePath(`/${householdId}/dashboard`)
 }
 
 export async function updateEnvelope(householdId: string, id: string, formData: FormData) {
@@ -86,12 +88,22 @@ export async function updateEnvelope(householdId: string, id: string, formData: 
 
   const { error } = await supabase
     .from("envelopes")
-    .update({ name, main_category, monthly_limit_minor, rollover, color, emoticon })
+    .update({
+      name,
+      main_category,
+      monthly_limit_minor,
+      rollover,
+      color,
+      emoticon,
+      household_id: householdId,
+    })
     .eq("id", id)
   if (error) throw new Error(error.message)
 
   revalidatePath("/envelopes")
+  revalidatePath(`/${householdId}/envelopes`)
   revalidatePath("/dashboard")
+  revalidatePath(`/${householdId}/dashboard`)
 }
 
 export async function deleteEnvelope(id: string, reassignToId: string | null) {

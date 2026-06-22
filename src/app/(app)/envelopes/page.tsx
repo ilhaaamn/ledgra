@@ -2,6 +2,7 @@ import { Pencil, Plus, Trash2, Wallet } from "lucide-react"
 
 import { DeleteEnvelopeDialog } from "@/components/envelopes/delete-envelope-dialog"
 import { EnvelopeDialog } from "@/components/envelopes/envelope-dialog"
+import { HouseholdFilter } from "@/components/dashboard/household-filter"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -19,7 +20,7 @@ import {
   getProfile,
   type EnvelopeSpend,
 } from "@/lib/queries"
-import type { EnvelopeMainCategory } from "@/lib/supabase/types"
+import type { EnvelopeMainCategory, Household } from "@/lib/supabase/types"
 import { cn } from "@/lib/utils"
 
 const MAIN_CATEGORY_ORDER: { value: EnvelopeMainCategory; label: string }[] = [
@@ -31,14 +32,35 @@ const MAIN_CATEGORY_ORDER: { value: EnvelopeMainCategory; label: string }[] = [
   { value: "investments", label: "Investments" },
 ]
 
-export default async function EnvelopesPage() {
+export default async function EnvelopesPage({
+  searchParams,
+  params,
+}: {
+  searchParams: Promise<{ household?: string }>
+  params: Promise<{ householdId?: string }>
+}) {
+  const [{ household: householdParam }, routeParams] = await Promise.all([
+    searchParams,
+    params,
+  ])
+
+  // When accessed via /[householdId]/envelopes, routeParams.householdId is set.
+  // When accessed via /envelopes?household=..., householdParam is set.
+  const routeHouseholdId = routeParams?.householdId
+  const selectedHouseholdId = routeHouseholdId ?? householdParam ?? undefined
+
   const [envelopes, profile, households] = await Promise.all([
-    getEnvelopesWithSpend(),
+    getEnvelopesWithSpend(undefined, selectedHouseholdId),
     getProfile(),
     getHouseholds(),
   ])
 
   const defaultHouseholdId = households[0]?.id ?? ""
+
+  const householdMap = new Map<string, Household>(
+    households.map((h) => [h.id, h]),
+  )
+  const showHouseholdBadge = !selectedHouseholdId && households.length > 1
 
   const code = profile.default_currency
   const decimals = profile.currency_decimals
@@ -52,17 +74,23 @@ export default async function EnvelopesPage() {
             Budget categories for monthly spending.
           </p>
         </div>
-        <EnvelopeDialog
-          householdId={defaultHouseholdId}
-          mode="create"
-          decimals={decimals}
-          currencyCode={code}
-          trigger={
-            <Button size="lg">
-              <Plus /> New envelope
-            </Button>
-          }
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          {!routeHouseholdId && households.length > 0 && (
+            <HouseholdFilter households={households} selected={householdParam ?? null} />
+          )}
+          <EnvelopeDialog
+            householdId={selectedHouseholdId ?? defaultHouseholdId}
+            households={households}
+            mode="create"
+            decimals={decimals}
+            currencyCode={code}
+            trigger={
+              <Button size="lg">
+                <Plus /> New envelope
+              </Button>
+            }
+          />
+        </div>
       </div>
 
       {envelopes.length === 0 ? (
@@ -78,7 +106,8 @@ export default async function EnvelopesPage() {
               </p>
             </div>
             <EnvelopeDialog
-              householdId={defaultHouseholdId}
+              householdId={selectedHouseholdId ?? defaultHouseholdId}
+              households={households}
               mode="create"
               decimals={decimals}
               currencyCode={code}
@@ -126,7 +155,10 @@ export default async function EnvelopesPage() {
                       envelopes={envelopes.filter((e) => e.id !== envelope.id)}
                       code={code}
                       decimals={decimals}
-                      householdId={defaultHouseholdId}
+                      householdId={selectedHouseholdId ?? defaultHouseholdId}
+                      households={households}
+                      householdMap={householdMap}
+                      showHouseholdBadge={showHouseholdBadge}
                     />
                   ))}
                 </div>
@@ -145,12 +177,18 @@ function EnvelopeCard({
   code,
   decimals,
   householdId,
+  households,
+  householdMap,
+  showHouseholdBadge,
 }: {
   envelope: EnvelopeSpend
   envelopes: EnvelopeSpend[]
   code: string
   decimals: number
   householdId: string
+  households: Household[]
+  householdMap: Map<string, Household>
+  showHouseholdBadge: boolean
 }) {
   const { name, monthly_limit_minor, spent_minor, rollover, color, emoticon } = envelope
   const over = monthly_limit_minor > 0 && spent_minor > monthly_limit_minor
@@ -158,6 +196,8 @@ function EnvelopeCard({
     monthly_limit_minor > 0
       ? Math.min(100, Math.round((spent_minor / monthly_limit_minor) * 100))
       : 0
+
+  const household = householdMap.get(envelope.household_id)
 
   return (
     <Card>
@@ -178,11 +218,17 @@ function EnvelopeCard({
               Rollover
             </Badge>
           ) : null}
+          {showHouseholdBadge && household ? (
+            <Badge variant="outline" className="shrink-0 text-xs font-normal text-muted-foreground">
+              {household.name}
+            </Badge>
+          ) : null}
         </CardTitle>
         <CardAction>
           <div className="flex gap-0.5">
             <EnvelopeDialog
               householdId={householdId}
+              households={households}
               mode="edit"
               envelope={envelope}
               decimals={decimals}

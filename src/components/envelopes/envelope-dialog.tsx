@@ -39,7 +39,7 @@ import {
 import { Switch } from "@/components/ui/switch"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { fromMinor } from "@/lib/money"
-import type { Envelope } from "@/lib/supabase/types"
+import type { Envelope, Household } from "@/lib/supabase/types"
 
 const NONE_COLOR = "none"
 
@@ -103,6 +103,7 @@ const ALL_EMOJIS = EMOJI_GROUPS.flatMap((g) => g.emojis)
 
 const schema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
+  householdId: z.string().min(1, "Select a household."),
   mainCategory: z.enum([
     "income",
     "spending",
@@ -127,6 +128,7 @@ type Values = z.infer<typeof schema>
 
 export function EnvelopeDialog({
   householdId,
+  households,
   mode,
   envelope,
   decimals,
@@ -134,6 +136,7 @@ export function EnvelopeDialog({
   trigger,
 }: {
   householdId: string
+  households: Household[]
   mode: "create" | "edit"
   envelope?: Envelope
   decimals: number
@@ -147,6 +150,7 @@ export function EnvelopeDialog({
     resolver: zodResolver(schema),
     defaultValues: {
       name: envelope?.name ?? "",
+      householdId: envelope?.household_id ?? householdId,
       mainCategory: envelope?.main_category ?? "spending",
       monthlyLimit: envelope
         ? String(fromMinor(envelope.monthly_limit_minor, decimals))
@@ -163,6 +167,7 @@ export function EnvelopeDialog({
     if (next && mode === "edit" && envelope) {
       form.reset({
         name: envelope.name,
+        householdId: envelope.household_id,
         mainCategory: envelope.main_category,
         monthlyLimit: String(fromMinor(envelope.monthly_limit_minor, decimals)),
         rollover: envelope.rollover,
@@ -177,6 +182,7 @@ export function EnvelopeDialog({
     startTransition(async () => {
       const fd = new FormData()
       fd.set("name", values.name)
+      fd.set("householdId", values.householdId)
       fd.set("mainCategory", values.mainCategory)
       fd.set("monthlyLimit", String(values.monthlyLimit))
       fd.set("rollover", String(values.rollover))
@@ -184,11 +190,11 @@ export function EnvelopeDialog({
       fd.set("emoticon", values.emoticon)
       try {
         if (mode === "create") {
-          await createEnvelope(householdId, fd)
+          await createEnvelope(values.householdId, fd)
           toast.success("Envelope created")
           form.reset()
         } else if (envelope) {
-          await updateEnvelope(householdId, envelope.id, fd)
+          await updateEnvelope(values.householdId, envelope.id, fd)
           toast.success("Envelope updated")
         }
         setOpen(false)
@@ -224,6 +230,34 @@ export function EnvelopeDialog({
                   <FormControl>
                     <Input placeholder="e.g. Groceries" {...field} />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="householdId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Household</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {households.map((h) => (
+                        <SelectItem key={h.id} value={h.id}>
+                          {h.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>
+                    Which household this envelope belongs to.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

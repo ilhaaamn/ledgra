@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { Camera, Plus } from "lucide-react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 
 import { TransactionDialog } from "@/components/transactions/transaction-dialog"
 import { Button } from "@/components/ui/button"
@@ -27,6 +28,18 @@ export function MobileFab({
   currencyCode,
 }: MobileFabProps) {
   const [open, setOpen] = useState(false)
+  const pathname = usePathname()
+
+  const segments = pathname.split("/").filter(Boolean)
+  const potentialHouseholdId = segments[0]
+  const currentHouseholdId =
+    households.some((h) => h.id === potentialHouseholdId)
+      ? potentialHouseholdId
+      : null
+  const activeHouseholdId = currentHouseholdId ?? householdId
+  const scanReceiptHref = currentHouseholdId
+    ? `/${currentHouseholdId}/receipts`
+    : "/receipts"
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -50,7 +63,7 @@ export function MobileFab({
       <div className="fixed left-1/2 -translate-x-1/2 bottom-8 z-50 md:hidden">
         <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 flex flex-col gap-2 items-center">
           <TransactionDialog
-            householdId={householdId}
+            householdId={activeHouseholdId}
             households={households}
             envelopes={envelopes}
             wallets={wallets}
@@ -86,7 +99,7 @@ export function MobileFab({
             )}
             style={{ transitionDelay: open ? "75ms" : "0ms" }}
           >
-            <Link href="/receipts" onClick={() => setOpen(false)}>
+            <Link href={scanReceiptHref} onClick={() => setOpen(false)}>
               <Camera className="size-4" />
               Scan receipt
             </Link>

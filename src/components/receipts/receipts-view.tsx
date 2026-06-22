@@ -1,0 +1,92 @@
+import { ReceiptCard } from "@/components/receipts/receipt-card"
+import { ReceiptUploader } from "@/components/receipts/receipt-uploader"
+import { ReceiptsRealtime } from "@/components/receipts/receipts-realtime"
+import {
+  getEnvelopes,
+  getHouseholds,
+  getPendingReceipts,
+  getProfile,
+  getWallets,
+  requireUser,
+} from "@/lib/queries"
+
+export async function ReceiptsView({
+  householdId,
+}: {
+  householdId?: string
+}) {
+  const { user } = await requireUser()
+  const [profile, receipts, envelopes, wallets, households] =
+    await Promise.all([
+      getProfile(),
+      getPendingReceipts(),
+      getEnvelopes(),
+      getWallets(),
+      getHouseholds(),
+    ])
+
+  const defaultHouseholdId = householdId ?? households[0]?.id ?? ""
+
+  const active = receipts.filter((r) => r.status !== "approved")
+  const approved = receipts.filter((r) => r.status === "approved")
+
+  return (
+    <div className="mx-auto grid max-w-3xl gap-6">
+      <ReceiptsRealtime userId={user.id} />
+      <div>
+        <h1 className="text-gradient-brand text-3xl font-bold tracking-tight">Receipts</h1>
+        <p className="text-muted-foreground text-sm">
+          AI-assisted capture with human confirmation before any deduction.
+        </p>
+      </div>
+
+      <ReceiptUploader
+        householdId={defaultHouseholdId}
+        households={households}
+        userId={user.id}
+      />
+
+      {active.length > 0 ? (
+        <section className="grid gap-4">
+          <h2 className="text-sm font-medium">Awaiting review</h2>
+          {active.map((r) => (
+            <ReceiptCard
+              key={r.id}
+              receipt={r}
+              envelopes={envelopes}
+              wallets={wallets}
+              decimals={profile.currency_decimals}
+              currencyCode={profile.default_currency}
+              householdId={r.household_id}
+            />
+          ))}
+        </section>
+      ) : null}
+
+      {approved.length > 0 ? (
+        <section className="grid gap-4">
+          <h2 className="text-muted-foreground text-sm font-medium">
+            Recently approved
+          </h2>
+          {approved.slice(0, 5).map((r) => (
+            <ReceiptCard
+              key={r.id}
+              receipt={r}
+              envelopes={envelopes}
+              wallets={wallets}
+              decimals={profile.currency_decimals}
+              currencyCode={profile.default_currency}
+              householdId={r.household_id}
+            />
+          ))}
+        </section>
+      ) : null}
+
+      {receipts.length === 0 ? (
+        <p className="text-muted-foreground py-8 text-center text-sm">
+          No receipts yet. Capture your first one above.
+        </p>
+      ) : null}
+    </div>
+  )
+}

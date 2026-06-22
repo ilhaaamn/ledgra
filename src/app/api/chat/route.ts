@@ -25,6 +25,8 @@ const openrouter = createOpenAI({
   apiKey: process.env.OPENROUTER_API_KEY ?? "",
 })
 
+const chatModel = process.env.AI_CHAT_MODEL ?? "openai/gpt-4o"
+
 export const maxDuration = 30
 
 export async function POST(request: Request) {
@@ -62,7 +64,7 @@ export async function POST(request: Request) {
   })
 
   const result = streamText({
-    model: openrouter("openai/gpt-4o"),
+    model: openrouter(chatModel),
     system: systemPrompt,
     messages: await convertToModelMessages(messages),
     tools: {

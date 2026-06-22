@@ -17,7 +17,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { createClient } from "@/lib/supabase/client"
+import type { Household } from "@/lib/supabase/types"
 
 const MAX_PHOTOS = 10
 
@@ -61,10 +69,19 @@ function SortableThumb({ entry, onRemove }: { entry: PhotoEntry; onRemove: () =>
   )
 }
 
-export function ReceiptUploader({ householdId, userId }: { householdId: string; userId: string }) {
+export function ReceiptUploader({
+  householdId,
+  households,
+  userId,
+}: {
+  householdId: string
+  households: Household[]
+  userId: string
+}) {
   const router = useRouter()
   const [photos, setPhotos] = useState<PhotoEntry[]>([])
   const [busy, setBusy] = useState(false)
+  const [selectedHouseholdId, setSelectedHouseholdId] = useState(householdId)
   const cameraRef = useRef<HTMLInputElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -120,7 +137,7 @@ export function ReceiptUploader({ householdId, userId }: { householdId: string; 
         if (error) throw error
         uploaded.push(path)
       }
-      await registerReceipt(householdId, uploaded)
+      await registerReceipt(selectedHouseholdId, uploaded)
       toast.success("Receipt uploaded. Extracting details…")
       router.refresh()
       setPhotos([])
@@ -145,6 +162,22 @@ export function ReceiptUploader({ householdId, userId }: { householdId: string; 
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
+        <div className="grid gap-2">
+          <label className="text-sm font-medium">Household</label>
+          <Select value={selectedHouseholdId} onValueChange={setSelectedHouseholdId}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Select a household" />
+            </SelectTrigger>
+            <SelectContent>
+              {households.map((h) => (
+                <SelectItem key={h.id} value={h.id}>
+                  {h.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
         <div className="flex flex-wrap gap-3">
           <input
             ref={cameraRef}

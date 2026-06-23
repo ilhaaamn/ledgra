@@ -7,6 +7,9 @@ import { z } from "zod"
 import { toast } from "sonner"
 
 import { cn } from "@/lib/utils"
+import dynamic from "next/dynamic"
+import { useTheme } from "next-themes"
+import { Theme } from "emoji-picker-react"
 
 import { createEnvelope, updateEnvelope } from "@/app/(app)/envelopes/actions"
 import { Button } from "@/components/ui/button"
@@ -41,6 +44,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { fromMinor } from "@/lib/money"
 import type { Envelope, Household } from "@/lib/supabase/types"
 
+const EmojiPicker = dynamic(() => import("emoji-picker-react"), { ssr: false })
+
 const NONE_COLOR = "none"
 
 const MAIN_CATEGORIES = [
@@ -59,47 +64,6 @@ const COLOR_OPTIONS = [
   { value: "chart-4", label: "Ember", var: "var(--chart-4)" },
   { value: "chart-5", label: "Iris", var: "var(--chart-5)" },
 ] as const
-
-const EMOJI_GROUPS = [
-  {
-    label: "Money",
-    emojis: ["💰", "💵", "💳", "🏦", "💸", "🪙", "📊", "💎"],
-  },
-  {
-    label: "Food",
-    emojis: ["🛒", "🍕", "🍔", "🍣", "🥗", "☕", "🍺", "🥑", "🍩", "🍜"],
-  },
-  {
-    label: "Transport",
-    emojis: ["🚗", "⛽", "🚌", "🚕", "✈️", "🚲", "🛵", "🚂"],
-  },
-  {
-    label: "Home",
-    emojis: ["🏠", "💡", "🛋️", "🔧", "🏥", "💊", "🧹", "🛏️"],
-  },
-  {
-    label: "Fun",
-    emojis: ["🎮", "🎬", "🎵", "📚", "🎸", "🏋️", "⚽", "🎨", "🎭"],
-  },
-  {
-    label: "Shopping",
-    emojis: ["👕", "👟", "👜", "💄", "🎁", "🕶️", "⌚", "💍"],
-  },
-  {
-    label: "Tech",
-    emojis: ["💻", "📱", "🎧", "📷", "🖥️", "⌨️", "📦", "🔌"],
-  },
-  {
-    label: "Pets & Kids",
-    emojis: ["🐶", "🐱", "👶", "🍼", "🧸", "🐠", "🦜", "🎒"],
-  },
-  {
-    label: "Other",
-    emojis: ["🔥", "⭐", "❤️", "🎉", "💪", "🌟", "✅", "🎯", "🏆"],
-  },
-] as const
-
-const ALL_EMOJIS = EMOJI_GROUPS.flatMap((g) => g.emojis)
 
 const schema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
@@ -145,6 +109,8 @@ export function EnvelopeDialog({
 }) {
   const [open, setOpen] = useState(false)
   const [pending, startTransition] = useTransition()
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false)
+  const { resolvedTheme } = useTheme()
 
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -352,7 +318,7 @@ export function EnvelopeDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Emoticon</FormLabel>
-                  <Popover>
+                  <Popover open={emojiPickerOpen} onOpenChange={setEmojiPickerOpen}>
                     <PopoverTrigger asChild>
                       <FormControl>
                         <Button
@@ -366,38 +332,28 @@ export function EnvelopeDialog({
                         </Button>
                       </FormControl>
                     </PopoverTrigger>
-                    <PopoverContent className="w-72 max-h-80 overflow-y-auto">
-                      {EMOJI_GROUPS.map((group) => (
-                        <div key={group.label} className="mb-3 last:mb-0">
-                          <p className="mb-1.5 text-muted-foreground text-xs font-medium">
-                            {group.label}
-                          </p>
-                          <div className="grid grid-cols-8 gap-0.5">
-                            {group.emojis.map((emoji) => (
-                              <button
-                                key={emoji}
-                                type="button"
-                                onClick={() => field.onChange(emoji)}
-                                className={cn(
-                                  "flex size-8 items-center justify-center rounded-md text-lg transition-colors hover:bg-accent",
-                                  field.value === emoji && "bg-primary/10 ring-1 ring-primary",
-                                )}
-                              >
-                                {emoji}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <EmojiPicker
+                        theme={resolvedTheme === "dark" ? Theme.DARK : Theme.LIGHT}
+                        onEmojiClick={(emojiData) => {
+                          field.onChange(emojiData.emoji)
+                          setEmojiPickerOpen(false)
+                        }}
+                      />
                       {field.value ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="mt-2 w-full"
-                          onClick={() => field.onChange("")}
-                        >
-                          Remove emoticon
-                        </Button>
+                        <div className="border-t p-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="w-full"
+                            onClick={() => {
+                              field.onChange("")
+                              setEmojiPickerOpen(false)
+                            }}
+                          >
+                            Remove emoticon
+                          </Button>
+                        </div>
                       ) : null}
                     </PopoverContent>
                   </Popover>

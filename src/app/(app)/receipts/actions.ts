@@ -157,6 +157,24 @@ export async function approveReceipt(householdId: string, formData: FormData) {
     ]
   }
 
+  // Merge rows that share the same envelope and wallet so that the
+  // tax/rounding remainder folds into an existing category row instead of
+  // creating a duplicate transaction (e.g. one receipt → two transactions
+  // with different amounts that happen to sum to the total).
+  if (rows.length > 1) {
+    const merged = new Map<string, (typeof rows)[number]>()
+    for (const row of rows) {
+      const key = `${row.envelope_id ?? ""}|${row.wallet_id ?? ""}`
+      const existing = merged.get(key)
+      if (existing) {
+        existing.amount_minor += row.amount_minor
+      } else {
+        merged.set(key, { ...row })
+      }
+    }
+    rows = [...merged.values()]
+  }
+
   const { error: txnError } = await supabase.from("transactions").insert(rows)
   if (txnError) throw new Error(txnError.message)
 

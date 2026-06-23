@@ -235,7 +235,7 @@ export function ReceiptApprovalForm({
           <p className="text-muted-foreground text-xs">
             AI suggested a category per item. Verify or change any below.
           </p>
-          <div className="grid gap-2">
+          <div className="max-h-72 overflow-y-auto rounded-md border p-2 grid gap-2">
             {receipt.line_items.map((li, i) => (
               <div key={i} className="flex items-center gap-2">
                 <div className="min-w-0 flex-1">

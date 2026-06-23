@@ -42,12 +42,12 @@ export default async function SettingsPage() {
         <CardHeader>
           <CardTitle>Install app</CardTitle>
           <CardDescription>
-            Add Ledgra to your home screen for a faster, offline-capable
+            Add Aledgra to your home screen for a faster, offline-capable
             experience.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <InstallPrompt className="w-full" label="Install Ledgra" />
+          <InstallPrompt className="w-full" label="Install Aledgra" />
           <p className="text-muted-foreground flex items-start gap-2 text-sm">
             <Smartphone className="mt-0.5 size-4 shrink-0" />
             On iOS Safari, tap the Share menu and choose “Add to Home Screen”.

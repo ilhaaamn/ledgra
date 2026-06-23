@@ -59,7 +59,7 @@ export function ChatPanel({ householdId, households, envelopes, wallets, decimal
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="right" className="flex h-full w-full flex-col sm:max-w-md !w-full">
           <SheetHeader>
-            <SheetTitle>Ledgra AI</SheetTitle>
+            <SheetTitle>Aledgra AI</SheetTitle>
           </SheetHeader>
           <ChatMessages
             messages={messages}

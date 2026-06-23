@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next"
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Ledgra — Budgeting",
-    short_name: "Ledgra",
+    name: "Aledgra — Budgeting",
+    short_name: "Aledgra",
     description: "Envelope budgeting with AI receipt capture.",
     start_url: "/dashboard",
     display: "standalone",

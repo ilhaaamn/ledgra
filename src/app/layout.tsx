@@ -24,13 +24,13 @@ const jetbrainsMono = JetBrains_Mono({
 })
 
 export const metadata: Metadata = {
-  title: "Ledgra",
+  title: "Aledgra",
   description: "Envelope budgeting with AI receipt capture.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Ledgra",
+    title: "Aledgra",
   },
   icons: {
     icon: "/icons/icon-192.png",

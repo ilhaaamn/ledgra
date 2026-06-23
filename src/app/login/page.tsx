@@ -27,7 +27,7 @@ export default async function LoginPage({
         <span className="bg-gradient-brand text-brand-foreground shadow-glow flex size-11 items-center justify-center rounded-2xl">
           <Wallet className="size-6" />
         </span>
-        <span className="text-gradient-brand">Ledgra</span>
+        <span className="text-gradient-brand">Aledgra</span>
       </div>
 
       <Card className="glass shadow-soft w-full max-w-sm rounded-3xl border-white/40 dark:border-white/10">

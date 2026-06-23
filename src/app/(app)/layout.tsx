@@ -37,7 +37,7 @@ export default async function AppLayout({
           <span className="bg-gradient-brand text-brand-foreground shadow-glow flex size-9 items-center justify-center rounded-2xl">
             <Wallet className="size-5" />
           </span>
-          <span className="text-gradient-brand">Ledgra</span>
+          <span className="text-gradient-brand">Aledgra</span>
         </Link>
         <div className="mb-4 px-3">
           <HouseholdSwitcherWrapper households={households} />
@@ -52,7 +52,7 @@ export default async function AppLayout({
             <span className="bg-gradient-brand text-brand-foreground shadow-soft flex size-8 items-center justify-center rounded-xl">
               <Wallet className="size-4" />
             </span>
-            <span className="text-gradient-brand">Ledgra</span>
+            <span className="text-gradient-brand">Aledgra</span>
           </Link>
           <div className="flex items-center gap-2">
             <HouseholdSwitcherWrapper households={households} />

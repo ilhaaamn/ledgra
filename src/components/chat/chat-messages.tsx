@@ -54,7 +54,7 @@ export function ChatMessages({
         <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground">
           <Bot className="size-10" />
           <div>
-            <p className="font-medium text-foreground">Ledgra AI</p>
+            <p className="font-medium text-foreground">Aledgra AI</p>
             <p className="text-sm">
               Ask me about your finances or create transactions
             </p>

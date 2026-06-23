@@ -33,7 +33,7 @@ export function buildSystemPrompt({
     })
     .join("\n")
 
-  return `You are Ledgra AI, a financial assistant for the user's personal finance app.
+  return `You are Aledgra AI, a financial assistant for the user's personal finance app.
 
 CAPABILITIES:
 1. Create transactions: User says "Spent 5.500 at Lulu for groceries" → use createTransaction tool

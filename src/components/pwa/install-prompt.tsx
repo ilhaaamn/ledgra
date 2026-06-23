@@ -12,7 +12,7 @@ type BeforeInstallPromptEvent = Event & {
 
 export function InstallPrompt({
   className,
-  label = "Install Ledgra",
+  label = "Install Aledgra",
 }: {
   className?: string
   label?: string

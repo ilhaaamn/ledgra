@@ -159,9 +159,11 @@ function JoinHouseholdDialog({
 export function HouseholdSwitcher({
   households,
   currentHouseholdId,
+  currentSubPath = "",
 }: {
   households: Household[]
   currentHouseholdId: string | null
+  currentSubPath?: string
 }) {
   const router = useRouter()
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -228,7 +230,9 @@ export function HouseholdSwitcher({
                   <DropdownMenuItem
                     key={household.id}
                     className={cn("gap-3", isActive && "font-semibold")}
-                    onSelect={() => router.push(`/${household.id}/dashboard`)}
+                    onSelect={() =>
+                      router.push(`/${household.id}${currentSubPath ? `/${currentSubPath}` : "/dashboard"}`)
+                    }
                   >
                     <Avatar size="sm">
                       <AvatarFallback className={householdColor(household.id)}>

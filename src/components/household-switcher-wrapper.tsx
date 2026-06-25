@@ -20,10 +20,13 @@ export function HouseholdSwitcherWrapper({
       ? potentialHouseholdId
       : null
 
+  const currentSubPath = currentHouseholdId ? segments.slice(1).join("/") : ""
+
   return (
     <HouseholdSwitcher
       households={households}
       currentHouseholdId={currentHouseholdId}
+      currentSubPath={currentSubPath}
     />
   )
 }

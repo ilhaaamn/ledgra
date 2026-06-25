@@ -7,10 +7,8 @@ import { z } from "zod"
 import { toast } from "sonner"
 
 import { cn } from "@/lib/utils"
-import dynamic from "next/dynamic"
-import { useTheme } from "next-themes"
-import { Theme } from "emoji-picker-react"
 
+import { EmojiPicker } from "@/components/ui/emoji-picker"
 import { createEnvelope, updateEnvelope } from "@/app/(app)/envelopes/actions"
 import { Button } from "@/components/ui/button"
 import {
@@ -43,8 +41,6 @@ import { Switch } from "@/components/ui/switch"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { fromMinor } from "@/lib/money"
 import type { Envelope, Household } from "@/lib/supabase/types"
-
-const EmojiPicker = dynamic(() => import("emoji-picker-react"), { ssr: false })
 
 const NONE_COLOR = "none"
 
@@ -110,7 +106,6 @@ export function EnvelopeDialog({
   const [open, setOpen] = useState(false)
   const [pending, startTransition] = useTransition()
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false)
-  const { resolvedTheme } = useTheme()
 
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -173,8 +168,8 @@ export function EnvelopeDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[min(90dvh,42rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
+        <DialogHeader className="px-4 pt-4 pb-2">
           <DialogTitle>
             {mode === "create" ? "New envelope" : "Edit envelope"}
           </DialogTitle>
@@ -185,7 +180,7 @@ export function EnvelopeDialog({
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(onSubmit)}
-            className="grid gap-4 overflow-y-auto"
+            className="grid min-h-0 flex-1 gap-4 overflow-y-auto overscroll-contain px-4 pb-4"
           >
             <FormField
               control={form.control}
@@ -266,11 +261,11 @@ export function EnvelopeDialog({
                     <FormLabel>Monthly limit ({currencyCode})</FormLabel>
                     <FormControl>
                       <Input
-                        type="number"
+                        type="text"
                         inputMode="decimal"
-                        step={step}
-                        min="0"
+                        autoComplete="off"
                         placeholder="0"
+                        aria-describedby={undefined}
                         {...field}
                       />
                     </FormControl>
@@ -292,13 +287,22 @@ export function EnvelopeDialog({
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value={NONE_COLOR}>No color</SelectItem>
+                        <SelectItem value={NONE_COLOR}>
+                          <span className="inline-flex items-center gap-2">
+                            <span
+                              className="inline-block size-2.5 rounded-full border border-border bg-transparent"
+                              aria-hidden
+                            />
+                            No color
+                          </span>
+                        </SelectItem>
                         {COLOR_OPTIONS.map((c) => (
                           <SelectItem key={c.value} value={c.value}>
                             <span className="inline-flex items-center gap-2">
                               <span
-                                className="inline-block size-2.5 rounded-full"
+                                className="inline-block size-2.5 rounded-full ring-1 ring-inset ring-black/5 dark:ring-white/10"
                                 style={{ backgroundColor: c.var }}
+                                aria-hidden
                               />
                               {c.label}
                             </span>
@@ -332,16 +336,19 @@ export function EnvelopeDialog({
                         </Button>
                       </FormControl>
                     </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start">
+                    <PopoverContent
+                      className="w-[min(22rem,calc(100vw-2rem))] p-0"
+                      align="start"
+                      collisionPadding={8}
+                    >
                       <EmojiPicker
-                        theme={resolvedTheme === "dark" ? Theme.DARK : Theme.LIGHT}
-                        onEmojiClick={(emojiData) => {
-                          field.onChange(emojiData.emoji)
+                        onEmojiSelect={(emoji) => {
+                          field.onChange(emoji)
                           setEmojiPickerOpen(false)
                         }}
                       />
                       {field.value ? (
-                        <div className="border-t p-2">
+                        <div className="border-t bg-popover p-2">
                           <Button
                             variant="ghost"
                             size="sm"
@@ -386,7 +393,7 @@ export function EnvelopeDialog({
               )}
             />
 
-            <DialogFooter>
+            <DialogFooter className="sticky bottom-0 -mx-4 mt-2 border-t bg-popover px-4 py-3">
               <Button type="submit" disabled={pending}>
                 {pending
                   ? mode === "create"

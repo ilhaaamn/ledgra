@@ -29,6 +29,7 @@ import { formatMoney } from "@/lib/money"
 import type { HouseholdMemberWithProfile } from "@/lib/queries"
 import type { Envelope, Household, Transaction, Wallet } from "@/lib/supabase/types"
 
+
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, {
     month: "short",
@@ -56,6 +57,8 @@ export function ActivityFilters({
   decimals,
   defaultHouseholdId,
   defaultMemberId,
+  envelopes,
+  wallets,
 }: {
   transactions: Transaction[]
   households?: Household[]
@@ -68,6 +71,8 @@ export function ActivityFilters({
   decimals: number
   defaultHouseholdId?: string
   defaultMemberId?: string
+  envelopes?: Envelope[]
+  wallets?: Wallet[]
 }) {
   const showHouseholdFilter = !!households
   const showMemberFilter = !!members
@@ -285,6 +290,8 @@ export function ActivityFilters({
                         transaction={t}
                         envelopeName={envelopeName(t)}
                         walletName={walletName(t)}
+                        envelopes={envelopes}
+                        wallets={wallets}
                         currency={currencyCode}
                         decimals={decimals}
                         trigger={
@@ -357,6 +364,8 @@ export function ActivityFilters({
                       transaction={t}
                       envelopeName={envelopeName(t)}
                       walletName={walletName(t)}
+                      envelopes={envelopes}
+                      wallets={wallets}
                       currency={currencyCode}
                       decimals={decimals}
                       trigger={

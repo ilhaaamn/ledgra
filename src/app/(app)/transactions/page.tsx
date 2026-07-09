@@ -40,6 +40,8 @@ export default async function TransactionsPage({
           transactions={transactions}
           envelopeMap={envelopeMap}
           walletMap={walletMap}
+          envelopes={envelopes}
+          wallets={wallets}
           currencyCode={currencyCode}
           decimals={decimals}
         />
@@ -71,6 +73,8 @@ export default async function TransactionsPage({
         envelopeMap={envelopeMap}
         walletMap={walletMap}
         householdMap={householdMap}
+        envelopes={envelopes}
+        wallets={wallets}
         currencyCode={currencyCode}
         decimals={decimals}
       />

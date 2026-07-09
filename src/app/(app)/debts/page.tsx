@@ -1,0 +1,179 @@
+import { HandCoins, Plus } from "lucide-react"
+
+import { DebtCard } from "@/components/debts/debt-card"
+import { DebtDialog } from "@/components/debts/debt-dialog"
+import { HouseholdFilter } from "@/components/dashboard/household-filter"
+import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardContent,
+} from "@/components/ui/card"
+import { formatMoney } from "@/lib/money"
+import {
+  getDebts,
+  getEnvelopes,
+  getHouseholds,
+  getProfile,
+  getWallets,
+} from "@/lib/queries"
+import type { Debt, DebtKind } from "@/lib/supabase/types"
+
+const KIND_ORDER: { value: DebtKind; label: string }[] = [
+  { value: "installment", label: "Installment plans" },
+  { value: "flexi", label: "Flexi payments" },
+  { value: "personal", label: "Personal debts" },
+]
+
+function totalRemaining(debts: Debt[]) {
+  return debts.reduce((sum, d) => sum + d.remaining_minor, 0)
+}
+
+export default async function DebtsPage({
+  searchParams,
+  params,
+}: {
+  searchParams: Promise<{ household?: string }>
+  params: Promise<{ householdId?: string }>
+}) {
+  const [{ household: householdParam }, routeParams] = await Promise.all([
+    searchParams,
+    params,
+  ])
+
+  const routeHouseholdId = routeParams?.householdId
+  const selectedHouseholdId = routeHouseholdId ?? householdParam ?? undefined
+
+  const [debts, envelopes, walletsResult, profile, households] = await Promise.all([
+    getDebts(selectedHouseholdId),
+    getEnvelopes(selectedHouseholdId),
+    getWallets(),
+    getProfile(),
+    getHouseholds(),
+  ])
+
+  const defaultHouseholdId = households[0]?.id ?? ""
+  const effectiveHouseholdId = selectedHouseholdId ?? defaultHouseholdId
+
+  const code = profile.default_currency
+  const decimals = profile.currency_decimals
+  const ccWallets = walletsResult.filter((w) => w.kind === "credit_card")
+
+  const totalRemainingMinor = totalRemaining(debts)
+
+  return (
+    <div className="mx-auto w-full max-w-3xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-gradient-brand text-3xl font-bold tracking-tight">
+            Debts
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            Track installment plans, flexi payments, and personal debts.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {!routeHouseholdId && households.length > 0 && (
+            <HouseholdFilter
+              households={households}
+              selected={householdParam ?? null}
+            />
+          )}
+          <DebtDialog
+            mode="create"
+            decimals={decimals}
+            currencyCode={code}
+            envelopes={envelopes}
+            wallets={ccWallets}
+            householdId={effectiveHouseholdId}
+            trigger={
+              <Button size="lg">
+                <Plus /> New debt
+              </Button>
+            }
+          />
+        </div>
+      </div>
+
+      {debts.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+            <div className="bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-full">
+              <HandCoins className="size-6" />
+            </div>
+            <div className="space-y-1">
+              <p className="font-medium">No debts yet</p>
+              <p className="text-muted-foreground text-sm">
+                Track credit card installments, flexi payments, loans, or money
+                you owe to someone.
+              </p>
+            </div>
+            <DebtDialog
+              mode="create"
+              decimals={decimals}
+              currencyCode={code}
+              envelopes={envelopes}
+              wallets={ccWallets}
+              householdId={effectiveHouseholdId}
+              trigger={
+                <Button size="lg" className="mt-1">
+                  <Plus /> Create your first debt
+                </Button>
+              }
+            />
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-8">
+          {totalRemainingMinor > 0 ? (
+            <Card>
+              <CardContent className="flex items-center justify-between py-4">
+                <span className="text-sm font-medium">Total remaining</span>
+                <span className="text-2xl font-bold tabular-nums text-destructive">
+                  {formatMoney(totalRemainingMinor, code, decimals)}
+                </span>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {KIND_ORDER.map(({ value, label }) => {
+            const group = debts.filter((d) => d.kind === value)
+            if (group.length === 0) return null
+
+            const groupRemaining = totalRemaining(group)
+
+            return (
+              <section key={value} className="space-y-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b pb-2">
+                  <div className="flex items-baseline gap-2">
+                    <h2 className="text-lg font-semibold tracking-tight">
+                      {label}
+                    </h2>
+                    <span className="text-muted-foreground text-sm">
+                      {group.length}
+                    </span>
+                  </div>
+                  <span className="text-muted-foreground text-sm tabular-nums">
+                    {formatMoney(groupRemaining, code, decimals)} remaining
+                  </span>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {group.map((debt) => (
+                    <DebtCard
+                      key={debt.id}
+                      debt={debt}
+                      code={code}
+                      decimals={decimals}
+                      householdId={effectiveHouseholdId}
+                      envelopes={envelopes}
+                      wallets={walletsResult}
+                    />
+                  ))}
+                </div>
+              </section>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}

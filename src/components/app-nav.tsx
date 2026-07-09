@@ -7,6 +7,7 @@ import {
   WalletCards,
   ReceiptText,
   ArrowLeftRight,
+  HandCoins,
   Settings,
   MoreHorizontal,
   Loader2,
@@ -21,6 +22,7 @@ const HOUSEHOLD_NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/envelopes", label: "Envelopes", icon: Wallet },
   { href: "/transactions", label: "Activity", icon: ArrowLeftRight },
+  { href: "/debts", label: "Debts", icon: HandCoins },
   { href: "/receipts", label: "Receipts", icon: ReceiptText },
 ] as const
 

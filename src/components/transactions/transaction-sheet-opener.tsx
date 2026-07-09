@@ -4,7 +4,7 @@ import { useCallback } from "react"
 import { useRouter, usePathname, useSearchParams } from "next/navigation"
 
 import { TransactionDetailSheet } from "@/components/transactions/transaction-detail-sheet"
-import type { Transaction } from "@/lib/supabase/types"
+import type { Envelope, Transaction, Wallet } from "@/lib/supabase/types"
 
 export function TransactionSheetOpener({
   transactions,
@@ -12,12 +12,16 @@ export function TransactionSheetOpener({
   walletMap,
   currencyCode,
   decimals,
+  envelopes,
+  wallets,
 }: {
   transactions: Transaction[]
   envelopeMap: Map<string, string>
   walletMap: Map<string, string | null>
   currencyCode: string
   decimals: number
+  envelopes?: Envelope[]
+  wallets?: Wallet[]
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -46,6 +50,8 @@ export function TransactionSheetOpener({
       transaction={transaction}
       envelopeName={envelopeName}
       walletName={walletName}
+      envelopes={envelopes}
+      wallets={wallets}
       currency={currencyCode}
       decimals={decimals}
       trigger={<span />}

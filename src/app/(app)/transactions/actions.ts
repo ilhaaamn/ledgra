@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 
 import { parseAmountToMinor } from "@/lib/money"
 import { getProfile, getReceiptById, requireUser } from "@/lib/queries"
-import type { Receipt, TransactionType } from "@/lib/supabase/types"
+import type { Debt, Receipt, TransactionType } from "@/lib/supabase/types"
 
 export async function createTransaction(formData: FormData) {
   const { supabase, user } = await requireUser()
@@ -59,9 +59,31 @@ export async function deleteTransaction(id: string) {
 
   const { data: txn } = await supabase
     .from("transactions")
-    .select("household_id")
+    .select("household_id, debt_id, amount_minor, type")
     .eq("id", id)
     .single()
+
+  if (txn?.debt_id && txn.type === "expense") {
+    const { data: debt } = await supabase
+      .from("debts")
+      .select("remaining_minor, total_amount_minor, kind, installments_paid")
+      .eq("id", txn.debt_id)
+      .single()
+
+    if (debt) {
+      const restoredRemaining = Math.min(
+        debt.total_amount_minor,
+        debt.remaining_minor + txn.amount_minor,
+      )
+      const updates: Partial<
+        Pick<Debt, "remaining_minor" | "installments_paid">
+      > = { remaining_minor: restoredRemaining }
+      if (debt.kind === "installment" && debt.installments_paid > 0) {
+        updates.installments_paid = debt.installments_paid - 1
+      }
+      await supabase.from("debts").update(updates).eq("id", txn.debt_id)
+    }
+  }
 
   const { error } = await supabase.from("transactions").delete().eq("id", id)
   if (error) throw new Error(error.message)
@@ -72,6 +94,8 @@ export async function deleteTransaction(id: string) {
   if (txn?.household_id) {
     revalidatePath(`/${txn.household_id}/dashboard`)
     revalidatePath(`/${txn.household_id}/transactions`)
+    revalidatePath("/debts")
+    revalidatePath(`/${txn.household_id}/debts`)
   }
 }
 

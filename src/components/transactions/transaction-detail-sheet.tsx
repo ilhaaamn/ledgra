@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useTransition } from "react"
 import { ArrowDownRight, ArrowUpRight, Loader2, Trash2 } from "lucide-react"
 
 import { fetchReceipt } from "@/app/(app)/transactions/actions"
+import { ConvertToDebtDialog } from "@/components/transactions/convert-to-debt-dialog"
 import { DeleteTransactionDialog } from "@/components/transactions/delete-transaction-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -18,7 +19,7 @@ import {
 } from "@/components/ui/sheet"
 import { formatMoney } from "@/lib/money"
 import { cn } from "@/lib/utils"
-import type { Receipt, Transaction } from "@/lib/supabase/types"
+import type { Envelope, Receipt, Transaction, Wallet } from "@/lib/supabase/types"
 
 function formatFullDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, {
@@ -95,6 +96,8 @@ export function TransactionDetailSheet({
   walletName,
   currency,
   decimals,
+  envelopes,
+  wallets,
   trigger,
   defaultOpen = false,
   onSheetClose,
@@ -104,6 +107,8 @@ export function TransactionDetailSheet({
   walletName: string | null
   currency: string
   decimals: number
+  envelopes?: Envelope[]
+  wallets?: Wallet[]
   trigger: React.ReactNode
   defaultOpen?: boolean
   onSheetClose?: () => void
@@ -228,15 +233,36 @@ export function TransactionDetailSheet({
         </div>
 
         <div className="border-foreground/10 border-t p-4">
-          <DeleteTransactionDialog
-            transaction={transaction}
-            trigger={
-              <Button variant="outline" className="w-full">
-                <Trash2 />
-                Delete transaction
-              </Button>
-            }
-          />
+          {!income && envelopes && wallets ? (
+            <div className="grid gap-2">
+              <ConvertToDebtDialog
+                transaction={transaction}
+                envelopes={envelopes}
+                wallets={wallets}
+                decimals={decimals}
+                currencyCode={currency}
+              />
+              <DeleteTransactionDialog
+                transaction={transaction}
+                trigger={
+                  <Button variant="outline" className="w-full">
+                    <Trash2 />
+                    Delete transaction
+                  </Button>
+                }
+              />
+            </div>
+          ) : (
+            <DeleteTransactionDialog
+              transaction={transaction}
+              trigger={
+                <Button variant="outline" className="w-full">
+                  <Trash2 />
+                  Delete transaction
+                </Button>
+              }
+            />
+          )}
         </div>
       </SheetContent>
     </Sheet>

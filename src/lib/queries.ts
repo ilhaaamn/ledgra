@@ -8,6 +8,7 @@ import {
 } from "@/lib/dates"
 import { createClient } from "@/lib/supabase/server"
 import type {
+  Debt,
   Envelope,
   Household,
   HouseholdMember,
@@ -241,7 +242,7 @@ export type WalletBalance = Wallet & {
 
 export async function getWalletsWithBalance(): Promise<WalletBalance[]> {
   const { supabase } = await requireUser()
-  const [{ data: wallets }, { data: txns }] = await Promise.all([
+  const [{ data: wallets }, { data: txns }, { data: debts }] = await Promise.all([
     supabase
       .from("wallets")
       .select("*")
@@ -250,6 +251,11 @@ export async function getWalletsWithBalance(): Promise<WalletBalance[]> {
     supabase
       .from("transactions")
       .select("wallet_id, amount_minor, type, occurred_at"),
+    supabase
+      .from("debts")
+      .select("wallet_id, remaining_minor")
+      .not("wallet_id", "is", null)
+      .is("archived_at", null),
   ])
 
   const flowByWallet = new Map<string, number>()
@@ -268,11 +274,21 @@ export async function getWalletsWithBalance(): Promise<WalletBalance[]> {
     }
   }
 
+  const debtByWallet = new Map<string, number>()
+  for (const d of (debts ?? []) as Pick<Debt, "wallet_id" | "remaining_minor">[]) {
+    if (!d.wallet_id) continue
+    debtByWallet.set(
+      d.wallet_id,
+      (debtByWallet.get(d.wallet_id) ?? 0) + d.remaining_minor,
+    )
+  }
+
   return ((wallets ?? []) as Wallet[]).map((w) => {
     const flow = flowByWallet.get(w.id) ?? 0
 
     if (w.kind === "credit_card") {
-      const outstanding_minor = Math.max(0, -flow)
+      const debtAmount = debtByWallet.get(w.id) ?? 0
+      const outstanding_minor = Math.max(0, -flow) + debtAmount
       const available_minor = Math.max(0, w.credit_limit_minor - outstanding_minor)
       let due_date: string | null = null
       if (outstanding_minor > 0 && w.statement_day && w.due_day) {
@@ -501,4 +517,37 @@ export async function getTrend(
     income: v.income,
     expense: v.expense,
   }))
+}
+
+export async function getDebts(householdId?: string): Promise<Debt[]> {
+  const { supabase, user } = await requireUser()
+
+  let query = supabase
+    .from("debts")
+    .select("*")
+    .is("archived_at", null)
+    .order("created_at", { ascending: true })
+
+  if (householdId) {
+    query = query.eq("household_id", householdId)
+  } else {
+    const { data: memberData } = await supabase
+      .from("household_members")
+      .select("household_id")
+      .eq("user_id", user.id)
+
+    const householdIds = (memberData ?? []).map((m) => m.household_id)
+    if (householdIds.length) {
+      query = query.in("household_id", householdIds)
+    }
+  }
+
+  const { data } = await query
+  return (data ?? []) as Debt[]
+}
+
+export async function getDebtById(id: string): Promise<Debt | null> {
+  const { supabase } = await requireUser()
+  const { data } = await supabase.from("debts").select("*").eq("id", id).maybeSingle()
+  return data as Debt | null
 }

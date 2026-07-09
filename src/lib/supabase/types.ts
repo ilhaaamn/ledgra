@@ -1,6 +1,7 @@
 export type TransactionType = "income" | "expense"
 export type TransactionSource = "manual" | "receipt"
 export type WalletKind = "cash" | "bank" | "credit_card"
+export type DebtKind = "installment" | "flexi" | "personal"
 export type EnvelopeMainCategory =
   | "income"
   | "spending"
@@ -94,6 +95,7 @@ export type Transaction = {
   occurred_at: string
   source: TransactionSource
   receipt_id: string | null
+  debt_id: string | null
   created_at: string
 }
 
@@ -129,6 +131,30 @@ export type Asset = {
   updated_at: string
 }
 
+export type Debt = {
+  id: string
+  user_id: string
+  household_id: string
+  name: string
+  kind: DebtKind
+  creditor: string
+  total_amount_minor: number
+  remaining_minor: number
+  interest_rate: number | null
+  minimum_payment_minor: number | null
+  installment_count: number | null
+  installments_paid: number
+  installment_amount_minor: number | null
+  payment_day: number | null
+  envelope_id: string | null
+  wallet_id: string | null
+  note: string | null
+  started_at: string
+  archived_at: string | null
+  created_at: string
+  updated_at: string
+}
+
 type Row<T> = T
 type Insert<T> = Partial<T>
 type Update<T> = Partial<T>
@@ -152,6 +178,7 @@ export type Database = {
       transactions: TableDef<Transaction>
       receipts: TableDef<Receipt>
       assets: TableDef<Asset>
+      debts: TableDef<Debt>
     }
     Views: Record<string, never>
     Functions: Record<string, never>
@@ -161,6 +188,7 @@ export type Database = {
       receipt_status: ReceiptStatus
       wallet_kind: WalletKind
       envelope_main_category: EnvelopeMainCategory
+      debt_kind: DebtKind
     }
     CompositeTypes: Record<string, never>
   }

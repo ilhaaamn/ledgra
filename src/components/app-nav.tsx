@@ -61,8 +61,8 @@ export function DesktopNav() {
   const householdId = extractHouseholdId(pathname)
 
   return (
-    <nav className="grid gap-1 px-3">
-      <p className="px-3.5 pt-2 pb-1 text-xs font-medium text-muted-foreground">
+    <nav className="grid gap-2 px-3">
+      <p className="px-3.5 pt-2 pb-1 text-xs uppercase tracking-widest font-bold text-muted-foreground">
         {householdId ? "Household" : "All finances"}
       </p>
       {HOUSEHOLD_NAV.map(({ href, label, icon: Icon }) => (
@@ -72,7 +72,7 @@ export function DesktopNav() {
         </NavLink>
       ))}
       <div className="my-1 h-px bg-foreground/5" />
-      <p className="px-3.5 pt-2 pb-1 text-xs font-medium text-muted-foreground">Personal</p>
+      <p className="px-3.5 pt-2 pb-1 text-xs uppercase tracking-widest font-bold text-muted-foreground">Personal</p>
       {PERSONAL_NAV.map(({ href, label, icon: Icon }) => (
         <NavLink key={href} href={href} pathname={pathname} isPersonal>
           <Icon className="size-4" />
@@ -106,10 +106,10 @@ function NavLink({
     <Link
       href={resolvedHref}
       className={cn(
-        "flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-semibold transition-all",
+        "flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-extrabold transition-colors",
         isActive(pathname, href)
-          ? "bg-gradient-brand text-brand-foreground shadow-soft"
-          : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
+          ? "bg-sun text-ink border-2 border-ink shadow-press"
+          : "border-2 border-transparent hover:bg-sidebar-accent hover:text-ink",
       )}
     >
       {children}
@@ -140,7 +140,7 @@ export function MobileNav() {
   const rightItems = BOTTOM_NAV_ITEMS.slice(2)
   return (
     <>
-      <nav className="glass fixed inset-x-0 bottom-0 z-40 flex items-stretch border-t border-foreground/5 md:hidden">
+      <nav className="bg-sidebar fixed inset-x-0 bottom-0 z-40 flex items-stretch border-t-[3px] md:hidden">
         {leftItems.map(({ href, label, icon: Icon, isPersonal }) => (
           <MobileNavLink key={href} href={href} pathname={pathname} label={label} isPersonal={isPersonal}>
             <Icon className="size-5" />
@@ -208,8 +208,8 @@ function MorePanel({
         <SheetHeader>
           <SheetTitle>Menu</SheetTitle>
         </SheetHeader>
-        <nav className="grid gap-1 overflow-y-auto px-3">
-          <p className="px-3.5 pt-2 pb-1 text-xs font-medium text-muted-foreground">
+        <nav className="grid gap-2 overflow-y-auto px-3">
+          <p className="px-3.5 pt-2 pb-1 text-xs uppercase tracking-widest font-bold text-muted-foreground">
             Household
           </p>
           {HOUSEHOLD_NAV.map(({ href, label, icon: Icon }) => (
@@ -225,7 +225,7 @@ function MorePanel({
             />
           ))}
           <div className="my-1 h-px bg-foreground/5" />
-          <p className="px-3.5 pt-2 pb-1 text-xs font-medium text-muted-foreground">
+          <p className="px-3.5 pt-2 pb-1 text-xs uppercase tracking-widest font-bold text-muted-foreground">
             Personal
           </p>
           {PERSONAL_NAV.map(({ href, label, icon: Icon }) => (
@@ -281,10 +281,10 @@ function MoreNavLink({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-semibold transition-all",
+        "flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-extrabold transition-colors",
         isActive(pathname, href)
-          ? "bg-gradient-brand text-brand-foreground shadow-soft"
-          : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
+          ? "bg-sun text-ink border-2 border-ink shadow-press"
+          : "border-2 border-transparent hover:bg-sidebar-accent hover:text-ink",
         isLoading && "opacity-70",
       )}
     >
@@ -322,7 +322,7 @@ function MobileNavLink({
         className={cn(
           "flex size-9 items-center justify-center rounded-2xl transition-all",
           isActive(pathname, href) &&
-            "bg-gradient-brand text-brand-foreground shadow-soft",
+            "bg-sun text-ink border-2 border-ink shadow-press",
         )}
       >
         {children}

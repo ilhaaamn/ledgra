@@ -55,7 +55,7 @@ export default async function WalletsPage() {
     <div className="mx-auto w-full max-w-3xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-gradient-brand text-3xl font-bold tracking-tight">
+          <h1 className="text-3xl font-extrabold tracking-tighter sm:text-4xl">
             Wallets
           </h1>
           <p className="text-muted-foreground text-sm">
@@ -77,7 +77,7 @@ export default async function WalletsPage() {
       {wallets.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-            <div className="bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-full">
+            <div className="bg-mint border-2 shadow-press text-ink flex size-12 items-center justify-center rounded-full">
               <WalletCards className="size-6" />
             </div>
             <div className="space-y-1">
@@ -99,7 +99,7 @@ export default async function WalletsPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-5 lg:grid-cols-2">
           {wallets.map((wallet) => (
             <WalletCard
               key={wallet.id}

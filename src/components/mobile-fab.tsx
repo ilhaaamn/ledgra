@@ -73,7 +73,7 @@ export function MobileFab({
               <Button
                 size="sm"
                 className={cn(
-                  "rounded-2xl gap-2 shadow-lg transition-all duration-200",
+                  "rounded-2xl gap-2 shadow-press transition-all duration-200",
                   open
                     ? "translate-y-0 scale-100 opacity-100"
                     : "pointer-events-none translate-y-4 scale-95 opacity-0",
@@ -92,7 +92,7 @@ export function MobileFab({
             size="sm"
             variant="outline"
             className={cn(
-              "rounded-2xl gap-2 shadow-lg bg-background/90 backdrop-blur-sm transition-all duration-200",
+              "rounded-2xl gap-2 shadow-press bg-card transition-all duration-200",
               open
                 ? "translate-y-0 scale-100 opacity-100"
                 : "pointer-events-none translate-y-4 scale-95 opacity-0",
@@ -109,7 +109,7 @@ export function MobileFab({
         <Button
           size="icon"
           className={cn(
-            "size-14 rounded-full shadow-glow ring-4 ring-background transition-transform duration-200",
+            "size-14 rounded-full shadow-block bg-bubblegum transition-transform duration-200",
             open && "rotate-45",
           )}
           onClick={() => setOpen(!open)}

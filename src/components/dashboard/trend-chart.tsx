@@ -21,7 +21,7 @@ import { fromMinor } from "@/lib/money"
 
 const config = {
   income: { label: "Income", color: "var(--chart-1)" },
-  expense: { label: "Spending", color: "var(--chart-4)" },
+  expense: { label: "Spending", color: "var(--chart-2)" },
 } satisfies ChartConfig
 
 export function TrendChart({
@@ -48,26 +48,27 @@ export function TrendChart({
           <LineChart data={chartData} margin={{ left: 4, right: 12, top: 8 }}>
             <CartesianGrid vertical={false} />
             <XAxis
+              tick={{ fill: "var(--muted-foreground)" }}
               dataKey="label"
               tickLine={false}
               axisLine={false}
               tickMargin={8}
             />
-            <YAxis tickLine={false} axisLine={false} width={44} />
+            <YAxis tick={{ fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} width={44} />
             <ChartTooltip content={<ChartTooltipContent indicator="line" />} />
             <ChartLegend content={<ChartLegendContent />} />
             <Line
               dataKey="income"
               type="monotone"
               stroke="var(--color-income)"
-              strokeWidth={2}
+              strokeWidth={3}
               dot={false}
             />
             <Line
               dataKey="expense"
               type="monotone"
               stroke="var(--color-expense)"
-              strokeWidth={2}
+              strokeWidth={3}
               dot={false}
             />
           </LineChart>

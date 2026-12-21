@@ -29,15 +29,15 @@ export default async function AppLayout({
 
   return (
     <div className="flex min-h-dvh md:h-dvh md:overflow-hidden">
-      <aside className="glass text-sidebar-foreground hidden w-64 shrink-0 flex-col border-r border-foreground/5 py-5 md:flex md:h-dvh md:overflow-y-auto">
+      <aside className="bg-sidebar text-sidebar-foreground hidden w-64 shrink-0 flex-col border-r-[3px] py-5 md:flex md:h-dvh md:overflow-y-auto">
         <Link
           href="/dashboard"
-          className="mb-4 flex items-center gap-2.5 px-5 text-xl font-bold tracking-tight"
+          className="mb-4 flex items-center gap-2.5 px-5 text-2xl font-bold tracking-tight"
         >
-          <span className="bg-gradient-brand text-brand-foreground shadow-glow flex size-9 items-center justify-center rounded-2xl">
+          <span className="border-2 bg-bubblegum text-ink shadow-block flex size-9 items-center justify-center rounded-2xl">
             <Wallet className="size-5" />
           </span>
-          <span className="text-gradient-brand">Aledgra</span>
+          <span className="font-extrabold tracking-tighter">Aledgra</span>
         </Link>
         <div className="mb-4 px-3">
           <HouseholdSwitcherWrapper households={households} />
@@ -47,19 +47,29 @@ export default async function AppLayout({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col md:h-dvh md:overflow-y-auto">
-        <header className="glass sticky top-0 z-30 flex h-16 items-center justify-between border-b border-foreground/5 px-4 md:hidden">
-          <Link href="/dashboard" className="flex items-center gap-2 text-lg font-bold tracking-tight">
-            <span className="bg-gradient-brand text-brand-foreground shadow-soft flex size-8 items-center justify-center rounded-xl">
+        <header className="bg-sidebar sticky top-0 z-30 flex h-16 items-center justify-between border-b-[3px] px-4 md:hidden">
+          <Link href="/dashboard" className="flex shrink-0 items-center gap-2 text-lg font-bold tracking-tight">
+            <span className="border-2 bg-bubblegum text-ink shadow-press flex size-8 items-center justify-center rounded-xl">
               <Wallet className="size-4" />
             </span>
-            <span className="text-gradient-brand">Aledgra</span>
+            <span className="font-extrabold tracking-tighter">Aledgra</span>
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <HouseholdSwitcherWrapper households={households} />
           </div>
         </header>
 
-        <main className="flex-1 p-4 pb-24 md:p-6 md:pb-6">{children}</main>
+        <main className="flex-1 p-4 pb-24 md:p-7 md:pb-20">
+          {!households.length && (
+            <Link
+              href="/households/create"
+              className="mx-auto mb-6 block w-fit rounded-xl border-2 bg-sun px-4 py-2 text-sm font-bold text-ink shadow-press"
+            >
+              Create a household
+            </Link>
+          )}
+          {children}
+        </main>
       </div>
 
       <MobileNav />
@@ -71,7 +81,7 @@ export default async function AppLayout({
         decimals={profile.currency_decimals}
         currencyCode={profile.default_currency}
       />
-      {households[0]?.id ? (
+      {households[0]?.id && (
         <ChatPanel
           householdId={households[0].id}
           households={households}
@@ -80,10 +90,6 @@ export default async function AppLayout({
           decimals={profile.currency_decimals}
           currencyCode={profile.default_currency}
         />
-      ) : (
-        <div className="fixed left-4 bottom-24 z-50 bg-orange-500 text-white px-4 py-2 rounded-full text-sm">
-          No household - create one at /households/create
-        </div>
       )}
     </div>
   )

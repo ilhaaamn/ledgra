@@ -219,7 +219,7 @@ function MessageBubble({
         className={cn(
           "max-w-[80%] rounded-2xl px-4 py-2",
           isUser
-            ? "bg-gradient-brand text-brand-foreground"
+            ? "bg-brand text-brand-foreground"
             : "bg-muted text-foreground",
         )}
       >

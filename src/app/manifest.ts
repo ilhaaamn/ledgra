@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Envelope budgeting with AI receipt capture.",
     start_url: "/dashboard",
     display: "standalone",
-    background_color: "#0a0a0a",
-    theme_color: "#0a0a0a",
+    background_color: "#ffd444",
+    theme_color: "#ffd444",
     orientation: "portrait",
     categories: ["finance", "productivity"],
     icons: [

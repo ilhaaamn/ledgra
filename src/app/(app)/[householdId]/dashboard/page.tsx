@@ -1,6 +1,6 @@
-import { ArrowDownRight, ArrowUpRight, Wallet } from "lucide-react"
 import Link from "next/link"
 
+import { BalanceSummary } from "@/components/dashboard/balance-summary"
 import { BreakdownChart } from "@/components/dashboard/breakdown-chart"
 import { DateRangePicker } from "@/components/dashboard/date-range-picker"
 import { MemberFilter } from "@/components/dashboard/member-filter"
@@ -74,7 +74,7 @@ export default async function HouseholdDashboardPage({
     <div className="mx-auto grid max-w-6xl gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-gradient-brand text-3xl font-bold tracking-tight">
+          <h1 className="text-3xl font-extrabold tracking-tighter sm:text-4xl">
             {household.name}
           </h1>
           <p className="text-muted-foreground text-sm">{rangeLabel(range)}</p>
@@ -88,47 +88,11 @@ export default async function HouseholdDashboardPage({
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="bg-gradient-brand text-brand-foreground border-0 ring-0">
-          <CardHeader className="pb-2">
-            <CardDescription className="text-brand-foreground/80 flex items-center gap-2">
-              <span className="bg-white/20 flex size-7 items-center justify-center rounded-xl">
-                <Wallet className="size-4" />
-              </span>
-              Net balance
-            </CardDescription>
-            <CardTitle className="text-brand-foreground text-3xl">
-              {fmt(totals.net)}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-2">
-              <span className="flex size-7 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600">
-                <ArrowUpRight className="size-4" />
-              </span>
-              Income
-            </CardDescription>
-            <CardTitle className="text-2xl text-emerald-600">
-              {fmt(totals.income)}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-2">
-              <span className="flex size-7 items-center justify-center rounded-xl bg-rose-500/15 text-rose-600">
-                <ArrowDownRight className="size-4" />
-              </span>
-              Spending
-            </CardDescription>
-            <CardTitle className="text-2xl text-rose-600">
-              {fmt(totals.expense)}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-      </div>
+      <BalanceSummary
+        net={fmt(totals.net)}
+        income={fmt(totals.income)}
+        expense={fmt(totals.expense)}
+      />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <TrendChart data={trend} decimals={decimals} />

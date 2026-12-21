@@ -215,8 +215,8 @@ export function ActivityFilters({
       )}
 
       {filtered.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl bg-card px-6 py-16 text-center ring-1 ring-foreground/10">
-          <div className="bg-muted flex size-12 items-center justify-center rounded-full">
+        <div className="flex flex-col items-center gap-3 rounded-xl bg-card px-6 py-16 text-center border-2 shadow-block">
+          <div className="bg-lilac text-ink border-2 flex size-12 items-center justify-center rounded-full">
             <Inbox className="text-muted-foreground size-5" />
           </div>
           <div className="space-y-1">
@@ -232,7 +232,7 @@ export function ActivityFilters({
         </div>
       ) : (
         <>
-          <div className="hidden overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 md:block">
+          <div className="hidden overflow-hidden rounded-xl bg-card border-2 shadow-block md:block">
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/50">
@@ -338,7 +338,7 @@ export function ActivityFilters({
                   />
                 }
               >
-                <div className="bg-card rounded-lg p-3 ring-1 ring-foreground/10">
+                <div className="bg-card p-3">
                   <div className="flex items-start justify-between gap-2">
                     <span className="min-w-0 flex-1 truncate text-sm font-medium">
                       {label(t)}

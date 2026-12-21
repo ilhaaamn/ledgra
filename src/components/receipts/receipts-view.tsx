@@ -34,7 +34,7 @@ export async function ReceiptsView({
     <div className="mx-auto grid max-w-3xl gap-6">
       <ReceiptsRealtime userId={user.id} />
       <div>
-        <h1 className="text-gradient-brand text-3xl font-bold tracking-tight">Receipts</h1>
+        <h1 className="text-3xl font-extrabold tracking-tighter sm:text-4xl">Receipts</h1>
         <p className="text-muted-foreground text-sm">
           AI-assisted capture with human confirmation before any deduction.
         </p>

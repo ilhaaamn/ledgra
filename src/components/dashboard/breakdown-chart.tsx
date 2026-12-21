@@ -218,10 +218,11 @@ export function BreakdownChart({
               data={chartData}
               dataKey="value"
               nameKey="name"
-              innerRadius={90}
-              outerRadius={140}
+              innerRadius="60%"
+              outerRadius="90%"
               paddingAngle={4}
               cornerRadius={8}
+              stroke="var(--color-ink)"
               strokeWidth={2}
               onClick={(_, index) => handleSliceClick(chartData[index])}
               className={isDrilled ? undefined : "cursor-pointer"}
@@ -239,7 +240,7 @@ export function BreakdownChart({
                       <tspan
                         x={cx}
                         y={cy - 6}
-                        className="fill-foreground text-lg font-bold tabular-nums"
+                        className="fill-foreground text-sm sm:text-base font-bold tabular-nums"
                       >
                         {formatMoney(chartTotal, currency, decimals)}
                       </tspan>

@@ -31,10 +31,10 @@ function statusBadge(status: Receipt["status"]) {
         </Badge>
       )
     case "done":
-      return <Badge className="bg-amber-500">Review</Badge>
+      return <Badge className="bg-sun text-ink">Review</Badge>
     case "approved":
       return (
-        <Badge className="gap-1 bg-emerald-600">
+        <Badge className="gap-1 bg-mint text-ink">
           <CheckCircle2 className="size-3" /> Approved
         </Badge>
       )

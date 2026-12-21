@@ -18,10 +18,10 @@ export default async function SettingsPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="flex items-center gap-2.5">
-        <span className="bg-gradient-brand text-brand-foreground shadow-soft flex size-9 items-center justify-center rounded-2xl">
+        <span className="bg-brand text-brand-foreground border-2 shadow-press flex size-9 items-center justify-center rounded-2xl">
           <Settings className="size-5" />
         </span>
-        <h1 className="text-gradient-brand text-3xl font-bold tracking-tight">
+        <h1 className="text-3xl font-extrabold tracking-tighter sm:text-4xl">
           Settings
         </h1>
       </div>

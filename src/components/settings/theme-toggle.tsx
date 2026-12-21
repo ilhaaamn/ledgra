@@ -19,8 +19,8 @@ import {
 import { cn } from "@/lib/utils"
 
 const COLOR_OPTIONS: Record<ColorTheme, { label: string; swatch: string }> = {
-  emerald: { label: "Emerald", swatch: "oklch(0.66 0.15 165)" },
-  orange: { label: "Orange", swatch: "oklch(0.667 0.219 37.8)" },
+  emerald: { label: "Emerald", swatch: "var(--color-mint)" },
+  orange: { label: "Orange", swatch: "#ff914e" },
 }
 
 export function ThemeToggle() {
@@ -63,7 +63,7 @@ export function ThemeToggle() {
                 )}
               >
                 <span
-                  className="size-7 shrink-0 rounded-full shadow-soft"
+                  className="size-7 shrink-0 rounded-full border-2 shadow-press"
                   style={{ backgroundColor: option.swatch }}
                 />
                 <span className="flex-1 text-sm font-medium">

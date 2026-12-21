@@ -1,13 +1,7 @@
-import { Wallet } from "lucide-react"
+import { ShieldCheck } from "lucide-react"
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import { LoginForm } from "@/app/login/login-form"
+import { LoginForm } from "./login-form"
+import { WalletArt } from "./wallet-art"
 
 export default async function LoginPage({
   searchParams,
@@ -17,35 +11,29 @@ export default async function LoginPage({
   const { error, message } = await searchParams
 
   return (
-    <main className="relative flex min-h-dvh flex-col items-center justify-center gap-7 overflow-hidden p-6">
-      <div
-        aria-hidden
-        className="bg-gradient-brand pointer-events-none absolute -top-32 left-1/2 size-[34rem] -translate-x-1/2 rounded-full opacity-20 blur-3xl"
-      />
+    <main className="paper-grid flex min-h-dvh items-center justify-center bg-sun px-5 py-7 md:px-10">
+      <div className="grid w-full max-w-[990px] items-center justify-items-center gap-5 md:grid-cols-[1fr_minmax(380px,440px)] md:gap-[7vw]">
+        <div className="flex items-center justify-center text-ink md:w-full md:flex-col">
+          <WalletArt />
+          <div className="text-5xl leading-none font-extrabold tracking-[-0.055em] md:text-[clamp(4rem,8.8vw,7rem)]">
+            Aledgra
+          </div>
+        </div>
 
-      <div className="relative flex items-center gap-2.5 text-2xl font-bold tracking-tight">
-        <span className="bg-gradient-brand text-brand-foreground shadow-glow flex size-11 items-center justify-center rounded-2xl">
-          <Wallet className="size-6" />
-        </span>
-        <span className="text-gradient-brand">Aledgra</span>
-      </div>
-
-      <Card className="glass shadow-soft w-full max-w-sm rounded-3xl border-white/40 dark:border-white/10">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl">Welcome back</CardTitle>
-          <CardDescription>
+        <section className="w-full max-w-[440px] rounded-[28px] border-[3px] border-ink bg-background px-5 py-6 shadow-[7px_8px_0_var(--color-ink)] sm:p-8">
+          <h1 className="text-3xl font-extrabold tracking-[-0.05em] sm:text-4xl">
+            Welcome back
+          </h1>
+          <p className="mt-2 mb-6 text-sm font-medium">
             Sign in to manage your budget envelopes.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          </p>
           <LoginForm error={error} message={message} />
-        </CardContent>
-      </Card>
-
-      <p className="text-muted-foreground relative max-w-sm text-center text-xs">
-        Your financial data is isolated per account with database-level Row-Level
-        Security.
-      </p>
+          <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
+            <ShieldCheck className="size-4 shrink-0" />
+            Your financial data stays private to your account.
+          </p>
+        </section>
+      </div>
     </main>
   )
 }

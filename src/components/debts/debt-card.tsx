@@ -78,7 +78,7 @@ export function DebtCard({
     <Card className={cn(isPaidOff && "opacity-60")}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <span className="bg-muted text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-lg">
+          <span className="bg-lilac text-ink border-2 flex size-7 shrink-0 items-center justify-center rounded-lg">
             <HandCoins className="size-4" />
           </span>
           <span className="truncate">{debt.name}</span>

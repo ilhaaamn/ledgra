@@ -48,7 +48,7 @@ export default async function TransactionsPage({
       </Suspense>
       <div className="flex items-center justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-gradient-brand text-3xl font-bold tracking-tight">
+          <h1 className="text-3xl font-extrabold tracking-tighter sm:text-4xl">
             Activity
           </h1>
           <p className="text-muted-foreground text-sm">

@@ -56,7 +56,7 @@ export function RecentTransactions({
       <CardContent>
         {transactions.length === 0 ? (
           <div className="text-muted-foreground flex flex-col items-center gap-3 py-10 text-center">
-            <div className="bg-muted flex size-11 items-center justify-center rounded-full">
+            <div className="bg-lilac text-ink border-2 shadow-press flex size-11 items-center justify-center rounded-full">
               <Inbox className="size-5" />
             </div>
             <p className="text-sm">No transactions yet.</p>
@@ -75,8 +75,8 @@ export function RecentTransactions({
                     className={cn(
                       "flex size-9 shrink-0 items-center justify-center rounded-xl",
                       income
-                        ? "bg-emerald-500/15 text-emerald-600"
-                        : "bg-rose-500/15 text-rose-600",
+                        ? "bg-mint text-ink border-2"
+                        : "bg-bubblegum text-ink border-2",
                     )}
                   >
                     {income ? (

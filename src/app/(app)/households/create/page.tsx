@@ -4,7 +4,7 @@ export default function CreateHouseholdPage() {
   return (
     <div className="mx-auto max-w-md space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Create Household</h1>
+        <h1 className="text-3xl font-extrabold tracking-tighter sm:text-4xl">Create Household</h1>
         <p className="text-muted-foreground">
           Share finances with family or friends
         </p>

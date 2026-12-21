@@ -67,7 +67,7 @@ export function SwipeableRow({
   }
 
   return (
-    <div className="relative overflow-hidden rounded-lg">
+    <div className="relative overflow-hidden rounded-xl border-2 shadow-press">
       <div className="absolute inset-y-0 right-0 flex w-20 items-stretch justify-center">
         {action}
       </div>

@@ -69,7 +69,7 @@ export default async function EnvelopesPage({
     <div className="mx-auto w-full max-w-3xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-gradient-brand text-3xl font-bold tracking-tight">Envelopes</h1>
+          <h1 className="text-3xl font-extrabold tracking-tighter sm:text-4xl">Envelopes</h1>
           <p className="text-muted-foreground text-sm">
             Budget categories for monthly spending.
           </p>
@@ -96,7 +96,7 @@ export default async function EnvelopesPage({
       {envelopes.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-            <div className="bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-full">
+            <div className="bg-bubblegum border-2 shadow-press text-ink flex size-12 items-center justify-center rounded-full">
               <Wallet className="size-6" />
             </div>
             <div className="space-y-1">
@@ -147,7 +147,7 @@ export default async function EnvelopesPage({
                     {formatMoney(limitTotal, code, decimals)}
                   </span>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-5 lg:grid-cols-2">
                   {group.map((envelope) => (
                     <EnvelopeCard
                       key={envelope.id}

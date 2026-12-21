@@ -14,7 +14,7 @@ export default async function HouseholdsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Households</h1>
+          <h1 className="text-3xl font-extrabold tracking-tighter sm:text-4xl">Households</h1>
           <p className="text-muted-foreground">Manage your shared finances</p>
         </div>
         <div className="flex gap-2">
@@ -45,7 +45,7 @@ export default async function HouseholdsPage() {
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {households.map((household) => (
             <Link key={household.id} href={`/${household.id}/dashboard`}>
-              <Card className="transition-shadow hover:shadow-md">
+              <Card className="transition-shadow hover:shadow-press">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <Users className="size-5" />

@@ -30,11 +30,11 @@ import {
 import { Input } from "@/components/ui/input"
 
 const PALETTE = [
-  "bg-gradient-brand text-brand-foreground",
-  "bg-chart-2 text-white",
-  "bg-chart-3 text-white",
-  "bg-chart-4 text-white",
-  "bg-chart-5 text-white",
+  "bg-brand text-brand-foreground",
+  "bg-chart-2 text-ink",
+  "bg-chart-3 text-ink",
+  "bg-chart-4 text-ink",
+  "bg-chart-5 text-ink",
 ]
 
 function householdColor(id: string) {
@@ -178,11 +178,11 @@ export function HouseholdSwitcher({
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
-            className="w-full justify-start gap-3 px-3.5 text-muted-foreground hover:text-foreground"
+            className="min-w-0 w-full justify-start gap-2 px-2 md:gap-3 md:px-3.5 text-muted-foreground hover:text-foreground"
           >
             {isPersonal ? (
               <Avatar size="sm">
-                <AvatarFallback className="bg-gradient-brand-soft text-brand">
+                <AvatarFallback className="bg-lilac text-ink">
                   <UserIcon className="size-3.5" />
                 </AvatarFallback>
               </Avatar>
@@ -212,12 +212,12 @@ export function HouseholdSwitcher({
             onSelect={() => router.push("/dashboard")}
           >
             <Avatar size="sm">
-              <AvatarFallback className="bg-gradient-brand-soft text-brand">
+              <AvatarFallback className="bg-lilac text-ink">
                 <UserIcon className="size-3.5" />
               </AvatarFallback>
             </Avatar>
             <span className="flex-1">All finances</span>
-            {isPersonal && <CheckIcon className="size-4 text-brand" />}
+            {isPersonal && <CheckIcon className="size-4 text-primary" />}
           </DropdownMenuItem>
 
           {households.length > 0 && (
@@ -240,7 +240,7 @@ export function HouseholdSwitcher({
                       </AvatarFallback>
                     </Avatar>
                     <span className="flex-1 truncate">{household.name}</span>
-                    {isActive && <CheckIcon className="size-4 text-brand" />}
+                    {isActive && <CheckIcon className="size-4 text-primary" />}
                   </DropdownMenuItem>
                 )
               })}

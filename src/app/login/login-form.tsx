@@ -1,6 +1,7 @@
 "use client"
 
 import { ArrowRight, KeyRound, WandSparkles } from "lucide-react"
+import Link from "next/link"
 import { useEffect } from "react"
 import { toast } from "sonner"
 
@@ -83,7 +84,15 @@ export function LoginForm({
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="password">Password</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="password">Password</Label>
+                <Link
+                  href="/login/forgot-password"
+                  className="-my-2.5 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <Input
                 className="h-11 rounded-xl px-3"
                 id="password"

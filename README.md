@@ -20,6 +20,14 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Password recovery
+
+Before deploying, open **Authentication → Email Templates → Reset password** in the hosted Supabase project. Set the subject to **Your Aledgra password reset code** and paste [the recovery template](supabase/templates/recovery.html) into the body. Save it when the new page is available. The default link template does not display the `{{ .Token }}` code this form needs. Local Supabase loads the template from `supabase/config.toml` on startup.
+
+To check delivery, use a test account at `/login`, select **Forgot password?**, and request a code. Enter it with matching new passwords. Confirm the new password works, the old password fails, and the used code is rejected. After a refresh, enter the email and choose **I already have a code** to resume.
+
+Run `node --experimental-strip-types --test tests/password-recovery.test.mjs` on Node 22.6+ for the mocked Auth check.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

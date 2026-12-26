@@ -12,7 +12,7 @@ const { outputText } = ts.transpileModule(source, {
 const household = crypto.randomUUID()
 function fixture(decimals = 3) {
   const paths = [], rows = []
-  let reject = false
+  let failureStatus = null
   const actor = {
     user: { id: crypto.randomUUID() },
     supabase: {
@@ -20,7 +20,7 @@ function fixture(decimals = 3) {
         assert.equal(table, "transactions")
         return {
           insert(row) {
-            if (reject) return { error: { message: "private database detail" } }
+            if (failureStatus !== null) return { status: failureStatus, error: { message: "private database detail" } }
             rows.push(row)
             return { error: null }
           },
@@ -37,7 +37,7 @@ function fixture(decimals = 3) {
   new Function("require", "exports", outputText)(name => imports[name], actions)
   return {
     paths, rows,
-    rejectInsert(value) { reject = value },
+    rejectInsert(status) { failureStatus = status },
     save(fields = {}) {
       const fd = new FormData()
       for (const [key, value] of Object.entries({
@@ -50,13 +50,13 @@ function fixture(decimals = 3) {
 
 test("rejection is safe, corrected retry writes once and refreshes only on success", async () => {
   const db = fixture()
-  db.rejectInsert(true)
+  db.rejectInsert(403)
   const result = await db.save()
   assert.equal(result.ok, false)
   assert.doesNotMatch(result.error, /private database detail/)
   assert.deepEqual(db.paths, [])
   assert.deepEqual(db.rows, [])
-  db.rejectInsert(false)
+  db.rejectInsert(null)
   assert.deepEqual(await db.save({ merchant: " corrected " }), { ok: true })
   assert.equal(db.rows.length, 1)
   assert.equal(db.rows[0].merchant, "corrected")
@@ -86,4 +86,15 @@ test("USD income keeps the selected household and optional chat defaults", async
   assert.equal(db.rows[0].type, "income")
   assert.equal(db.rows[0].wallet_id, null)
   assert.ok(Date.parse(db.rows[0].occurred_at))
+})
+
+test("a lost response may follow a commit, so check Activity before retrying", async () => {
+  const db = fixture()
+  for (const status of [0, 408, 502, 504]) {
+    db.rejectInsert(status)
+    const result = await db.save()
+    assert.equal(result.ok, false)
+    assert.match(result.error, /Check Activity before retrying/)
+  }
+  assert.deepEqual(db.paths, [])
 })

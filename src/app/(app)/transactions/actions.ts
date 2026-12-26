@@ -33,7 +33,7 @@ export async function createTransaction(formData: FormData) {
     return { ok: false, error: `Enter a positive amount with up to ${decimals} decimal places.` } as const
   }
 
-  const { error } = await supabase.from("transactions").insert({
+  const { error, status } = await supabase.from("transactions").insert({
     user_id: user.id,
     household_id,
     type: fields.type,
@@ -45,6 +45,9 @@ export async function createTransaction(formData: FormData) {
     occurred_at: new Date(occurred_at || Date.now()).toISOString(),
     source: "manual",
   })
+  if (error && (status === 0 || status === 408 || status >= 500)) {
+    return { ok: false, error: "Save unconfirmed. Check Activity before retrying." } as const
+  }
   if (error) {
     return { ok: false, error: "Could not save transaction. Check the details and try again." } as const
   }

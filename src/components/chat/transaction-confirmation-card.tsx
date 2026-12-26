@@ -154,7 +154,7 @@ export function TransactionConfirmationCard({
         setSavedAmount(entry.amount)
         toast.success("Transaction saved")
         try {
-          addToolResult({
+          await addToolResult({
             tool: "createTransaction",
             toolCallId,
             output: { success: true },

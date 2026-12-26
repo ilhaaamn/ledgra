@@ -1,0 +1,38 @@
+# Financial integration tests
+
+From the repository root, install dependencies with `pnpm install --frozen-lockfile`.
+Use Bash, Node 22.6+, a running local Docker engine and the Supabase CLI
+(tested with 2.109.1). Leave local ports 55320–55322 free. The first run
+may download Supabase images.
+
+```sh
+pnpm test:financial
+```
+
+The runner copies the repository migrations into a temporary project. It starts
+a fresh local database twice, checks each result against expected values and
+compares the two summaries. The project ID printed at startup is unique to
+this run. No application credentials or hosted database are needed.
+
+In this disposable project only, the runner grants the authenticated role
+table privileges on the nine fixture tables so requests reach row-level security.
+It never disables RLS. The tests use ordinary signed-in users and the real
+wallet, envelope and monthly readers with a test session in place of Next cookies.
+Each owner is a nonmember of the other household. A third user belongs to both
+and can see the shared wallet, while the private wallet remains owner-only.
+
+| June 2026 | Opening | Income | Expense | Closing |
+| --- | ---: | ---: | ---: | ---: |
+| A, BHD | 100.000 | 25.000 | 12.345 | 112.655 |
+| B, USD | 50.00 | 10.00 | 12.34 | 47.66 |
+
+The test process uses UTC to make the period boundary reproducible. A's
+June expense occurs one millisecond before July. The 1.000 BHD expense at
+July 1 midnight belongs to July alone, leaving 111.655 BHD. The standalone
+debt and pending receipt create no ledger entries. Output is in minor units.
+
+Success ends with `Both clean runs matched.` A failed assertion exits nonzero.
+The exit trap stops only the generated project and discards its test data.
+If forcibly killed, check the printed project ID against `docker ps -a`
+before using `supabase stop --project-id <printed-id> --no-backup` for that
+test project. Never reset an existing developer database for this suite.

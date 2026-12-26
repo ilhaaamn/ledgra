@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "test:financial": "bash tests/financial/run.sh",
     "db:types": "supabase gen types typescript --local > src/lib/supabase/types.generated.ts"
   },
   "dependencies": {

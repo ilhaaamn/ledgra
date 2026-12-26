@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useRef, useState, useTransition } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Plus } from "lucide-react"
@@ -84,6 +84,7 @@ export function TransactionDialog({
   trigger: React.ReactNode
 }) {
   const [open, setOpen] = useState(false)
+  const saving = useRef(false)
   const [pending, startTransition] = useTransition()
 
   const form = useForm<Values>({
@@ -103,6 +104,8 @@ export function TransactionDialog({
   const step = (10 ** -decimals).toFixed(decimals)
 
   function onSubmit(values: Values) {
+    if (saving.current) return
+    saving.current = true
     startTransition(async () => {
       const fd = new FormData()
       fd.set("type", values.type)
@@ -120,12 +123,18 @@ export function TransactionDialog({
       fd.set("occurred_at", values.occurred_at)
       fd.set("note", values.note)
       try {
-        await createTransaction(fd)
+        const result = await createTransaction(fd)
+        if (!result.ok) {
+          toast.error(result.error)
+          return
+        }
         toast.success("Transaction added")
         form.reset()
         setOpen(false)
       } catch {
-        toast.error("Could not save transaction")
+        toast.error("Save unconfirmed. Check Activity before retrying.")
+      } finally {
+        saving.current = false
       }
     })
   }
@@ -142,7 +151,7 @@ export function TransactionDialog({
         </DialogHeader>
         <Form {...form}>
           <form
-            onSubmit={form.handleSubmit(onSubmit)}
+            onSubmit={(event) => form.handleSubmit(onSubmit)(event)}
             className="grid gap-4 overflow-y-auto"
           >
             <div className="grid grid-cols-2 gap-3">

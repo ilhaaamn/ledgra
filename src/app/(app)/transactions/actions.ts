@@ -1,57 +1,63 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { z } from "zod"
 
-import { parseAmountToMinor } from "@/lib/money"
 import { getProfile, getReceiptById, requireUser } from "@/lib/queries"
-import type { Debt, Receipt, TransactionType } from "@/lib/supabase/types"
+import type { Debt, Receipt } from "@/lib/supabase/types"
+
+const optionalId = z.union([z.uuid(), z.literal("")]).optional()
+const manualTransaction = z.object({
+  type: z.enum(["income", "expense"]),
+  amount: z.string().trim().regex(/^(?:\d+\.?\d*|\.\d+)$/),
+  household_id: z.uuid(),
+  envelope_id: optionalId,
+  wallet_id: optionalId,
+  merchant: z.string().trim().optional(),
+  note: z.string().trim().optional(),
+  occurred_at: z.union([z.iso.date(), z.iso.datetime({ offset: true }), z.literal("")]).optional(),
+})
 
 export async function createTransaction(formData: FormData) {
   const { supabase, user } = await requireUser()
-  const profile = await getProfile()
-  const decimals = profile.currency_decimals
+  const input = manualTransaction.safeParse(Object.fromEntries(formData))
+  if (!input.success) {
+    return { ok: false, error: "Check the transaction details and try again." } as const
+  }
 
-  const type = String(formData.get("type") ?? "expense") as TransactionType
-  const amountRaw = String(formData.get("amount") ?? "0")
-  const amount_minor = parseAmountToMinor(amountRaw, decimals)
+  const { amount, household_id, occurred_at, ...fields } = input.data
+  const { currency_decimals: decimals } = await getProfile()
+  const [whole, fraction = ""] = amount.split(".")
+  const amount_minor = Number(whole + fraction.padEnd(decimals, "0"))
+  if (fraction.length > decimals || !Number.isSafeInteger(amount_minor) || amount_minor <= 0) {
+    return { ok: false, error: `Enter a positive amount with up to ${decimals} decimal places.` } as const
+  }
 
-  const merchant = String(formData.get("merchant") ?? "").trim() || null
-  const note = String(formData.get("note") ?? "").trim() || null
-
-  const householdRaw = String(formData.get("household_id") ?? "").trim()
-  const household_id = householdRaw
-
-  const envelopeRaw = String(formData.get("envelope_id") ?? "").trim()
-  const envelope_id = envelopeRaw || null
-
-  const walletRaw = String(formData.get("wallet_id") ?? "").trim()
-  const wallet_id = walletRaw || null
-
-  const occurredRaw = String(formData.get("occurred_at") ?? "").trim()
-  const occurred_at = occurredRaw
-    ? new Date(occurredRaw).toISOString()
-    : new Date().toISOString()
-
-  await supabase.from("transactions").insert({
+  const { error, status } = await supabase.from("transactions").insert({
     user_id: user.id,
     household_id,
-    type,
+    type: fields.type,
     amount_minor,
-    merchant,
-    note,
-    envelope_id,
-    wallet_id,
-    occurred_at,
+    merchant: fields.merchant || null,
+    note: fields.note || null,
+    envelope_id: fields.envelope_id || null,
+    wallet_id: fields.wallet_id || null,
+    occurred_at: new Date(occurred_at || Date.now()).toISOString(),
     source: "manual",
   })
+  if (error && (status === 0 || status === 408 || status >= 500)) {
+    return { ok: false, error: "Save unconfirmed. Check Activity before retrying." } as const
+  }
+  if (error) {
+    return { ok: false, error: "Could not save transaction. Check the details and try again." } as const
+  }
 
   revalidatePath("/transactions")
   revalidatePath("/dashboard")
   revalidatePath("/wallets")
-  if (household_id) {
-    revalidatePath(`/${household_id}/dashboard`)
-    revalidatePath(`/${household_id}/transactions`)
-  }
+  revalidatePath(`/${household_id}/dashboard`)
+  revalidatePath(`/${household_id}/transactions`)
+  return { ok: true } as const
 }
 
 export async function deleteTransaction(id: string) {

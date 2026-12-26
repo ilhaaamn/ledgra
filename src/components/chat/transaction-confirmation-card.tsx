@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useRef, useState, useTransition } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Check, Pencil, Loader2, ArrowRight } from "lucide-react"
@@ -106,8 +106,9 @@ export function TransactionConfirmationCard({
   currencyCode,
   addToolResult,
 }: TransactionConfirmationCardProps) {
+  const saving = useRef(false)
   const [isPending, startTransition] = useTransition()
-  const [saved, setSaved] = useState(false)
+  const [savedAmount, setSavedAmount] = useState<number | null>(null)
   const [editOpen, setEditOpen] = useState(false)
 
   const envelopeName = data.envelopeId
@@ -119,7 +120,7 @@ export function TransactionConfirmationCard({
     : undefined
 
   const formattedAmount = formatMoney(
-    toMinor(data.amount, decimals),
+    toMinor(savedAmount ?? data.amount, decimals),
     currencyCode,
     decimals,
   )
@@ -129,34 +130,48 @@ export function TransactionConfirmationCard({
     : new Date().toLocaleDateString()
 
   function handleConfirm(customData?: TransactionData & { householdId?: string }) {
+    if (saving.current) return
+    saving.current = true
     startTransition(async () => {
+      const entry = customData ?? data
       const fd = new FormData()
-      fd.set("type", customData?.type ?? data.type)
-      fd.set("amount", String(customData?.amount ?? data.amount))
-      fd.set("merchant", customData?.merchant ?? data.merchant ?? "")
+      fd.set("type", entry.type)
+      fd.set("amount", String(entry.amount))
+      fd.set("merchant", entry.merchant ?? "")
       fd.set("household_id", customData?.householdId ?? householdId)
-      fd.set("envelope_id", customData?.envelopeId ?? data.envelopeId ?? "")
-      fd.set("wallet_id", customData?.walletId ?? data.walletId ?? "")
-      fd.set("occurred_at", customData?.occurredAt ?? data.occurredAt ?? "")
-      fd.set("note", customData?.note ?? data.note ?? "")
+      fd.set("envelope_id", entry.envelopeId ?? "")
+      fd.set("wallet_id", entry.walletId ?? "")
+      fd.set("occurred_at", entry.occurredAt ?? "")
+      fd.set("note", entry.note ?? "")
 
       try {
-        await createTransaction(fd)
-        addToolResult({
-          tool: "createTransaction",
-          toolCallId,
-          output: { success: true },
-          state: "output-available",
-        })
-        setSaved(true)
+        const result = await createTransaction(fd)
+        if (!result.ok) {
+          toast.error(result.error)
+          return
+        }
+        setEditOpen(false)
+        setSavedAmount(entry.amount)
         toast.success("Transaction saved")
+        try {
+          await addToolResult({
+            tool: "createTransaction",
+            toolCallId,
+            output: { success: true },
+            state: "output-available",
+          })
+        } catch {
+          toast.error("Transaction saved, but chat could not be updated.")
+        }
       } catch {
-        toast.error("Could not save transaction")
+        toast.error("Save unconfirmed. Check Activity before retrying.")
+      } finally {
+        saving.current = false
       }
     })
   }
 
-  if (saved) {
+  if (savedAmount !== null) {
     return (
       <Card className="border-green-200 bg-green-50 dark:border-green-900 dark:bg-green-950">
         <CardContent className="pt-4">
@@ -244,10 +259,8 @@ export function TransactionConfirmationCard({
         wallets={wallets}
         decimals={decimals}
         currencyCode={currencyCode}
-        onSave={(updated) => {
-          setEditOpen(false)
-          handleConfirm(updated)
-        }}
+        pending={isPending}
+        onSave={handleConfirm}
       />
     </>
   )
@@ -263,6 +276,7 @@ function EditTransactionDialog({
   wallets,
   decimals,
   currencyCode,
+  pending,
   onSave,
 }: {
   open: boolean
@@ -274,6 +288,7 @@ function EditTransactionDialog({
   wallets: Wallet[]
   decimals: number
   currencyCode: string
+  pending: boolean
   onSave: (data: TransactionData & { householdId: string }) => void
 }) {
   const form = useForm<Values>({
@@ -506,7 +521,7 @@ function EditTransactionDialog({
             />
 
             <DialogFooter>
-              <Button type="submit">Save changes</Button>
+              <Button type="submit" disabled={pending}>Save changes</Button>
             </DialogFooter>
           </form>
         </Form>

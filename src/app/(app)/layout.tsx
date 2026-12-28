@@ -1,3 +1,4 @@
+import { decimalsFor } from "@/lib/money"
 import { Wallet } from "lucide-react"
 import Link from "next/link"
 
@@ -8,9 +9,9 @@ import { MobileFab } from "@/components/mobile-fab"
 import { SidebarFooter } from "@/components/sidebar-footer"
 import {
   getEnvelopes,
-  getHouseholds,
-  getProfile,
-  getWallets,
+  getAllHouseholds,
+  isLedger,
+  getAllWallets,
   requireUser,
 } from "@/lib/queries"
 
@@ -20,12 +21,19 @@ export default async function AppLayout({
   children: React.ReactNode
 }) {
   await requireUser()
-  const [profile, envelopes, wallets, households] = await Promise.all([
-    getProfile(),
+  const [envelopes, allWallets, allHouseholds] = await Promise.all([
     getEnvelopes(),
-    getWallets(),
-    getHouseholds(),
+    getAllWallets(),
+    getAllHouseholds(),
   ])
+
+  const households = allHouseholds.filter(isLedger)
+  const wallets = allWallets.filter(w => w.currency_code)
+  const unresolved = [
+    ...allHouseholds.filter(h => !isLedger(h)),
+    ...allWallets.filter(w => !w.currency_code),
+  ]
+  const code = households[0]?.currency_code ?? ""
 
   return (
     <div className="flex min-h-dvh md:h-dvh md:overflow-hidden">
@@ -61,6 +69,12 @@ export default async function AppLayout({
           </header>
 
           <main className="flex-1 p-4 pb-24 md:p-7 md:pb-20">
+            {unresolved.length > 0 && (
+              <p role="status" className="mx-auto mb-4 max-w-6xl rounded-lg border p-3">
+                Currency verification required for {unresolved.map(row => row.name).join(", ")}.
+                These records are excluded from totals and cannot be edited until verified.
+              </p>
+            )}
             {!households.length && (
               <Link
                 href="/households/create"
@@ -80,8 +94,8 @@ export default async function AppLayout({
         households={households}
         envelopes={envelopes}
         wallets={wallets}
-        decimals={profile.currency_decimals}
-        currencyCode={profile.default_currency}
+        decimals={decimalsFor(code)}
+        currencyCode={code}
       />
       {households[0]?.id && (
         <ChatPanel
@@ -89,8 +103,8 @@ export default async function AppLayout({
           households={households}
           envelopes={envelopes}
           wallets={wallets}
-          decimals={profile.currency_decimals}
-          currencyCode={profile.default_currency}
+          decimals={decimalsFor(code)}
+          currencyCode={code}
         />
       )}
     </div>

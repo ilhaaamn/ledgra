@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import test from "node:test"
+import * as money from "../src/lib/money.ts"
+import * as dates from "../src/lib/dates.ts"
 import ts from "typescript"
 import { z } from "zod"
 
@@ -30,8 +32,10 @@ function fixture(decimals = 3) {
   }
   const imports = {
     zod: { z },
+    "@/lib/money": money,
+    "@/lib/dates": dates,
     "next/cache": { revalidatePath: path => paths.push(path) },
-    "@/lib/queries": { requireUser: () => actor, getProfile: () => ({ currency_decimals: decimals }) },
+    "@/lib/queries": { requireUser: () => actor, getHousehold: () => ({ currency_code: decimals === 3 ? "BHD" : "USD", reporting_timezone: "Asia/Bahrain" }) },
   }
   const actions = {}
   new Function("require", "exports", outputText)(name => imports[name], actions)
@@ -61,6 +65,8 @@ test("rejection is safe, corrected retry writes once and refreshes only on succe
   assert.equal(db.rows.length, 1)
   assert.equal(db.rows[0].merchant, "corrected")
   assert.equal(db.rows[0].amount_minor, 12345)
+  assert.equal(db.rows[0].currency_code, "BHD")
+  assert.equal(Date.parse(db.rows[0].occurred_at), Date.parse("2026-06-14T21:00Z"))
   assert.equal(db.rows[0].household_id, household)
   assert.ok(db.paths.includes(`/${household}/transactions`))
 })
@@ -69,7 +75,7 @@ test("malformed input never reaches persistence or refresh", async () => {
   const db = fixture()
   for (const fields of [
     ...["", "-1", "0", "12xyz", "1.2345", "9".repeat(20), "1e3"].map(amount => ({ amount })),
-    { type: "transfer" }, { household_id: "" }, { wallet_id: "bad" },
+    { currency_code: "USD" }, { type: "transfer" }, { household_id: "" }, { wallet_id: "bad" },
     { envelope_id: "bad" }, { occurred_at: "2026-02-30" },
   ]) assert.equal((await db.save(fields)).ok, false)
   assert.deepEqual(db.rows, [])

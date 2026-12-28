@@ -96,7 +96,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
           name="defaultCurrency"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Default currency</FormLabel>
+              <FormLabel>Default currency for new households and wallets</FormLabel>
               <Select onValueChange={field.onChange} value={field.value}>
                 <FormControl>
                   <SelectTrigger className="w-full">
@@ -121,7 +121,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
           name="timezone"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Timezone</FormLabel>
+              <FormLabel>Reporting timezone for new households</FormLabel>
               <Select onValueChange={field.onChange} value={field.value}>
                 <FormControl>
                   <SelectTrigger className="w-full">

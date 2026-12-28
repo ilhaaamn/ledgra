@@ -39,7 +39,7 @@ import {
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { fromMinor } from "@/lib/money"
+import { decimalAmount } from "@/lib/money"
 import type { Envelope, Household } from "@/lib/supabase/types"
 
 const NONE_COLOR = "none"
@@ -114,7 +114,7 @@ export function EnvelopeDialog({
       householdId: envelope?.household_id ?? householdId,
       mainCategory: envelope?.main_category ?? "spending",
       monthlyLimit: envelope
-        ? String(fromMinor(envelope.monthly_limit_minor, decimals))
+        ? decimalAmount(envelope.monthly_limit_minor, decimals)
         : "",
       rollover: envelope?.rollover ?? false,
       color: envelope?.color ?? NONE_COLOR,
@@ -130,7 +130,7 @@ export function EnvelopeDialog({
         name: envelope.name,
         householdId: envelope.household_id,
         mainCategory: envelope.main_category,
-        monthlyLimit: String(fromMinor(envelope.monthly_limit_minor, decimals)),
+        monthlyLimit: decimalAmount(envelope.monthly_limit_minor, decimals),
         rollover: envelope.rollover,
         color: envelope.color ?? NONE_COLOR,
         emoticon: envelope.emoticon ?? "",
@@ -143,6 +143,7 @@ export function EnvelopeDialog({
     startTransition(async () => {
       const fd = new FormData()
       fd.set("name", values.name)
+      fd.set("currency_code", currencyCode)
       fd.set("householdId", values.householdId)
       fd.set("mainCategory", values.mainCategory)
       fd.set("monthlyLimit", String(values.monthlyLimit))
@@ -209,7 +210,7 @@ export function EnvelopeDialog({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {households.map((h) => (
+                      {households.filter(h => h.currency_code === currencyCode).map((h) => (
                         <SelectItem key={h.id} value={h.id}>
                           {h.name}
                         </SelectItem>

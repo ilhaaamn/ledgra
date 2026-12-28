@@ -169,7 +169,7 @@ function MessageBubble({
     if (toolPart && "input" in toolPart) {
       const input = toolPart.input as {
         type: "income" | "expense"
-        amount: number
+        amount: string | number
         merchant?: string
         note?: string
         envelopeId?: string

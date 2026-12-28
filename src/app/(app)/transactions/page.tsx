@@ -1,3 +1,4 @@
+import { decimalsFor } from "@/lib/money"
 import { Suspense } from "react"
 
 import { ActivityFilters } from "@/components/transactions/activity-filters"
@@ -6,7 +7,6 @@ import { TransactionSheetOpener } from "@/components/transactions/transaction-sh
 import {
   getEnvelopes,
   getHouseholds,
-  getProfile,
   getRecentTransactions,
   getWallets,
 } from "@/lib/queries"
@@ -16,12 +16,11 @@ export default async function TransactionsPage({
 }: {
   searchParams: Promise<{ receipt_id?: string }>
 }) {
-  const [transactions, envelopes, wallets, profile, households] =
+  const [transactions, envelopes, wallets, households] =
     await Promise.all([
       getRecentTransactions(100),
       getEnvelopes(),
       getWallets(),
-      getProfile(),
       getHouseholds(),
     ])
 
@@ -30,8 +29,8 @@ export default async function TransactionsPage({
   const envelopeMap = new Map(envelopes.map((e) => [e.id, e.name]))
   const walletMap = new Map(wallets.map((w) => [w.id, w.name]))
   const householdMap = new Map(households.map((h) => [h.id, h.name]))
-  const currencyCode = profile.default_currency
-  const decimals = profile.currency_decimals
+  const currencyCode = households.find(h => h.id === defaultHouseholdId)?.currency_code ?? ""
+  const decimals = decimalsFor(currencyCode)
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6">

@@ -1,7 +1,33 @@
-export function monthRange(date = new Date()): { start: string; end: string } {
-  const start = new Date(date.getFullYear(), date.getMonth(), 1)
-  const end = new Date(date.getFullYear(), date.getMonth() + 1, 1)
-  return { start: start.toISOString(), end: end.toISOString() }
+import { Temporal } from "@js-temporal/polyfill"
+
+export function localDay(timeZone: string, instant = new Date()) {
+  return Temporal.Instant.fromEpochMilliseconds(instant.getTime())
+    .toZonedDateTimeISO(timeZone).toPlainDate().toString()
+}
+
+export function postingInstant(value: string, timeZone: string) {
+  if (!value) return new Date().toISOString()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return Temporal.Instant.from(value).toString()
+  }
+  const day = Temporal.PlainDate.from(value)
+  const start = day.toZonedDateTime(timeZone)
+  if (!day.equals(start.toPlainDate())) throw new Error("Skipped calendar date")
+  return start.toInstant().toString()
+}
+
+export function calendarRange(from: string, to: string, timeZone: string) {
+  const first = Temporal.PlainDate.from(from)
+  const after = Temporal.PlainDate.from(to).add({ days: 1 })
+  return {
+    start: first.toZonedDateTime(timeZone).toInstant().toString(),
+    end: after.toZonedDateTime(timeZone).toInstant().toString(),
+  }
+}
+
+export function monthRange(date = new Date(), zone = "UTC") {
+  const today = Temporal.PlainDate.from(localDay(zone, date))
+  return calendarRange(today.with({ day: 1 }).toString(), today.with({ day: today.daysInMonth }).toString(), zone)
 }
 
 export function monthKey(date = new Date()): string {
@@ -31,8 +57,9 @@ function parseDateKey(key?: string | null): Date | null {
 export function parseDateRange(
   from?: string | null,
   to?: string | null,
+  zone = "UTC",
 ): DateRange {
-  const now = new Date()
+  const now = parseDateKey(localDay(zone))!
   let fromDate = parseDateKey(from)
   let toDate = parseDateKey(to)
 
@@ -50,18 +77,8 @@ export function parseDateRange(
   return { from: fromDate, to: toDate }
 }
 
-export function dayRange(range: DateRange): { start: string; end: string } {
-  const start = new Date(
-    range.from.getFullYear(),
-    range.from.getMonth(),
-    range.from.getDate(),
-  )
-  const end = new Date(
-    range.to.getFullYear(),
-    range.to.getMonth(),
-    range.to.getDate() + 1,
-  )
-  return { start: start.toISOString(), end: end.toISOString() }
+export function dayRange(range: DateRange, zone = "UTC") {
+  return calendarRange(dateKey(range.from), dateKey(range.to), zone)
 }
 
 export function rangeLabel(range: DateRange): string {

@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
-import { getProfile, getReceiptById, requireUser } from "@/lib/queries"
+import { decimalsFor, parseAmountToMinor } from "@/lib/money"
+import { postingInstant } from "@/lib/dates"
+import { getHousehold, getReceiptById, requireUser } from "@/lib/queries"
 import type { Debt, Receipt } from "@/lib/supabase/types"
 
 const optionalId = z.union([z.uuid(), z.literal("")]).optional()
@@ -11,6 +13,7 @@ const manualTransaction = z.object({
   type: z.enum(["income", "expense"]),
   amount: z.string().trim().regex(/^(?:\d+\.?\d*|\.\d+)$/),
   household_id: z.uuid(),
+  currency_code: z.string().optional(),
   envelope_id: optionalId,
   wallet_id: optionalId,
   merchant: z.string().trim().optional(),
@@ -26,11 +29,19 @@ export async function createTransaction(formData: FormData) {
   }
 
   const { amount, household_id, occurred_at, ...fields } = input.data
-  const { currency_decimals: decimals } = await getProfile()
-  const [whole, fraction = ""] = amount.split(".")
-  const amount_minor = Number(whole + fraction.padEnd(decimals, "0"))
-  if (fraction.length > decimals || !Number.isSafeInteger(amount_minor) || amount_minor <= 0) {
-    return { ok: false, error: `Enter a positive amount with up to ${decimals} decimal places.` } as const
+  const household = await getHousehold(household_id)
+  if (!household || (fields.currency_code && fields.currency_code !== household.currency_code)) {
+    return { ok: false, error: "Check the household and currency before saving." } as const
+  }
+  const decimals = decimalsFor(household.currency_code)
+  let amount_minor: number
+  let instant: string
+  try {
+    amount_minor = parseAmountToMinor(amount, decimals)
+    if (amount_minor <= 0) throw new Error("Nonpositive amount")
+    instant = postingInstant(occurred_at ?? "", household.reporting_timezone)
+  } catch {
+    return { ok: false, error: `Check the date and enter a positive amount with up to ${decimals} decimal places.` } as const
   }
 
   const { error, status } = await supabase.from("transactions").insert({
@@ -42,7 +53,8 @@ export async function createTransaction(formData: FormData) {
     note: fields.note || null,
     envelope_id: fields.envelope_id || null,
     wallet_id: fields.wallet_id || null,
-    occurred_at: new Date(occurred_at || Date.now()).toISOString(),
+    occurred_at: instant,
+    currency_code: household.currency_code,
     source: "manual",
   })
   if (error && (status === 0 || status === 408 || status >= 500)) {

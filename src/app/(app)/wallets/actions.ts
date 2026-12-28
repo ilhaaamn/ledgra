@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 
-import { parseAmountToMinor } from "@/lib/money"
+import { decimalsFor, parseAmountToMinor } from "@/lib/money"
 import { getProfile, requireUser } from "@/lib/queries"
 import type { WalletKind } from "@/lib/supabase/types"
 
@@ -66,12 +66,13 @@ function readForm(formData: FormData, decimals: number) {
 
 export async function createWallet(formData: FormData) {
   const { supabase, user } = await requireUser()
-  const profile = await getProfile()
-  const values = readForm(formData, profile.currency_decimals)
+  const { default_currency: code } = await getProfile()
+  if (formData.get("currency_code") !== code) throw new Error("Refresh wallet currency")
+  const values = readForm(formData, decimalsFor(code))
 
   const { error } = await supabase
     .from("wallets")
-    .insert({ user_id: user.id, ...values })
+    .insert({ user_id: user.id, currency_code: code, ...values })
   if (error) throw new Error(error.message)
 
   revalidatePath("/wallets")
@@ -80,8 +81,10 @@ export async function createWallet(formData: FormData) {
 
 export async function updateWallet(id: string, formData: FormData) {
   const { supabase } = await requireUser()
-  const profile = await getProfile()
-  const values = readForm(formData, profile.currency_decimals)
+  const { data: wallet } = await supabase.from("wallets").select("currency_code").eq("id", id).single()
+  if (!wallet?.currency_code || formData.get("currency_code") !== wallet.currency_code)
+    throw new Error("Check wallet currency")
+  const values = readForm(formData, decimalsFor(wallet.currency_code))
 
   const { error } = await supabase.from("wallets").update(values).eq("id", id)
   if (error) throw new Error(error.message)

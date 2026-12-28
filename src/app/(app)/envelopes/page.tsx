@@ -13,11 +13,10 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
-import { formatMoney } from "@/lib/money"
+import { decimalsFor, formatMoney, groupByCurrency } from "@/lib/money"
 import {
   getEnvelopesWithSpend,
   getHouseholds,
-  getProfile,
   type EnvelopeSpend,
 } from "@/lib/queries"
 import type { EnvelopeMainCategory, Household } from "@/lib/supabase/types"
@@ -49,12 +48,7 @@ export default async function EnvelopesPage({
   const routeHouseholdId = routeParams?.householdId
   const selectedHouseholdId = routeHouseholdId ?? householdParam ?? undefined
 
-  const [envelopes, profile, households] = await Promise.all([
-    getEnvelopesWithSpend(undefined, selectedHouseholdId),
-    getProfile(),
-    getHouseholds(),
-  ])
-
+  const households = await getHouseholds()
   const defaultHouseholdId = households[0]?.id ?? ""
 
   const householdMap = new Map<string, Household>(
@@ -62,8 +56,11 @@ export default async function EnvelopesPage({
   )
   const showHouseholdBadge = !selectedHouseholdId && households.length > 1
 
-  const code = profile.default_currency
-  const decimals = profile.currency_decimals
+  const ledger = households.find(h => h.id === (selectedHouseholdId ?? defaultHouseholdId))
+  if (!ledger) return <p>Select a household with a verified currency.</p>
+  const envelopes = await getEnvelopesWithSpend(undefined, selectedHouseholdId)
+  const code = ledger.currency_code
+  const decimals = decimalsFor(code)
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">
@@ -120,7 +117,11 @@ export default async function EnvelopesPage({
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-8">
+        groupByCurrency(envelopes).map(([code, envelopes]) => {
+          const decimals = decimalsFor(code)
+          return (
+        <div key={code} className="space-y-8">
+          <h2 className="font-semibold">{code}</h2>
           {MAIN_CATEGORY_ORDER.map(({ value, label }) => {
             const group = envelopes.filter((e) => e.main_category === value)
             if (group.length === 0) return null
@@ -155,7 +156,7 @@ export default async function EnvelopesPage({
                       envelopes={envelopes.filter((e) => e.id !== envelope.id)}
                       code={code}
                       decimals={decimals}
-                      householdId={selectedHouseholdId ?? defaultHouseholdId}
+                      householdId={envelope.household_id}
                       households={households}
                       householdMap={householdMap}
                       showHouseholdBadge={showHouseholdBadge}
@@ -166,6 +167,8 @@ export default async function EnvelopesPage({
             )
           })}
         </div>
+          )
+        })
       )}
     </div>
   )

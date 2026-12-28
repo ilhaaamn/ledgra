@@ -20,7 +20,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
-import { formatMoney } from "@/lib/money"
+import { decimalsFor, formatMoney } from "@/lib/money"
 import { getProfile, getWalletsWithBalance, type WalletBalance } from "@/lib/queries"
 import type { WalletKind } from "@/lib/supabase/types"
 import { cn } from "@/lib/utils"
@@ -104,8 +104,8 @@ export default async function WalletsPage() {
             <WalletCard
               key={wallet.id}
               wallet={wallet}
-              code={code}
-              decimals={decimals}
+              code={wallet.currency_code!}
+              decimals={decimalsFor(wallet.currency_code!)}
             />
           ))}
         </div>

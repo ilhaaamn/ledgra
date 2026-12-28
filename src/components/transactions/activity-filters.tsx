@@ -30,16 +30,18 @@ import type { HouseholdMemberWithProfile } from "@/lib/queries"
 import type { Envelope, Household, Transaction, Wallet } from "@/lib/supabase/types"
 
 
-function formatDate(iso: string) {
+function formatDate(iso: string, timeZone?: string) {
   return new Date(iso).toLocaleDateString(undefined, {
+    timeZone,
     month: "short",
     day: "numeric",
     year: "numeric",
   })
 }
 
-function formatShortDate(iso: string) {
+function formatShortDate(iso: string, timeZone?: string) {
   return new Date(iso).toLocaleDateString(undefined, {
+    timeZone,
     month: "short",
     day: "numeric",
   })
@@ -134,7 +136,7 @@ export function ActivityFilters({
 
   function signedAmount(t: Transaction) {
     const minor = t.type === "income" ? t.amount_minor : -t.amount_minor
-    return formatMoney(minor, currencyCode, decimals)
+    return formatMoney(minor, t.currency_code ?? currencyCode)
   }
 
   const hasActiveFilter =
@@ -258,7 +260,7 @@ export function ActivityFilters({
                 {filtered.map((t) => (
                   <TableRow key={t.id}>
                     <TableCell className="text-muted-foreground pl-4">
-                      {formatDate(t.occurred_at)}
+                      {formatDate(t.occurred_at, t.reporting_timezone)}
                     </TableCell>
                     <TableCell className="font-medium">{label(t)}</TableCell>
                     {showHouseholdFilter ? (
@@ -354,7 +356,7 @@ export function ActivityFilters({
                   </div>
                   <div className="mt-1.5 flex items-center justify-between gap-2">
                     <p className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
-                      {formatShortDate(t.occurred_at)} ·{" "}
+                      {formatShortDate(t.occurred_at, t.reporting_timezone)} ·{" "}
                       {showHouseholdFilter
                         ? householdName(t)
                         : memberName(t)}{" "}

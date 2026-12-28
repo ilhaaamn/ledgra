@@ -13,8 +13,9 @@ import { formatMoney } from "@/lib/money"
 import { cn } from "@/lib/utils"
 import type { Transaction } from "@/lib/supabase/types"
 
-function formatShortDate(iso: string) {
+function formatShortDate(iso: string, timeZone?: string) {
   return new Date(iso).toLocaleDateString(undefined, {
+    timeZone,
     month: "short",
     day: "numeric",
   })
@@ -88,7 +89,7 @@ export function RecentTransactions({
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{label(t)}</p>
                     <p className="text-muted-foreground truncate text-xs">
-                      {formatShortDate(t.occurred_at)} · {envelopeName(t)}
+                      {formatShortDate(t.occurred_at, t.reporting_timezone)} · {envelopeName(t)}
                     </p>
                   </div>
                   <span

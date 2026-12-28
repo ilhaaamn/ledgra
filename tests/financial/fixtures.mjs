@@ -137,6 +137,10 @@ const chat = loadLibrary("chat/tools", {
   "@/lib/dates": dates, "@/lib/money": money, "@/lib/queries": shared.readers,
   "@/lib/supabase/server": { createClient: () => db },
 })
+const proposal = chat.createTransactionTool("BHD").inputSchema
+const large = { type: "expense", amount: "9007199254740.991", currency: "BHD" }
+assert.equal(money.parseAmountToMinor(proposal.parse(large).amount, 3), Number.MAX_SAFE_INTEGER)
+assert.equal(proposal.safeParse({ ...large, amount: "1e3" }).success, false)
 const spending = chat.querySpendingTool(household_id, 3, "BHD", "Asia/Bahrain")
 const { summaries } = await spending.execute({
   allHouseholds: true, dateRange: { from: "2026-06-01", to: "2026-06-30" },

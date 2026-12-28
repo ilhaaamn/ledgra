@@ -2,12 +2,16 @@ import { toMinor as receiptMinor } from "../supabase/functions/process-receipt/a
 import assert from "node:assert/strict"
 import test from "node:test"
 import { calendarRange, localDay, postingInstant } from "../src/lib/dates.ts"
-import { groupByCurrency, parseAmountToMinor } from "../src/lib/money.ts"
+import { decimalAmount, formatMoney, groupByCurrency, parseAmountToMinor } from "../src/lib/money.ts"
 
 test("fixed-point parsing never rounds or strips ambiguous input", () => {
   assert.equal(parseAmountToMinor("12.345", 3), 12345)
   assert.equal(parseAmountToMinor("12.34", 2), 1234)
   assert.equal(parseAmountToMinor("1.005", 3), 1005)
+  const largest = Number.MAX_SAFE_INTEGER
+  assert.equal(decimalAmount(largest, 3), "9007199254740.991")
+  assert.equal(parseAmountToMinor(decimalAmount(-largest, 3), 3), -largest)
+  assert.match(formatMoney(largest, "BHD"), /991/)
   for (const raw of ["12,34", "12.345", "1e3", "1.2.3", "USD 10", "", "90071992547409.92"]) {
     assert.throws(() => parseAmountToMinor(raw, 2))
   }

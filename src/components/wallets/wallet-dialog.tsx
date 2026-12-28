@@ -34,7 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { fromMinor } from "@/lib/money"
+import { decimalAmount } from "@/lib/money"
 import type { Wallet, WalletKind } from "@/lib/supabase/types"
 
 const NONE_COLOR = "none"
@@ -96,9 +96,9 @@ function defaultsFor(wallet: Wallet | undefined, decimals: number): Values {
     name: wallet?.name ?? "",
     kind: wallet?.kind ?? "cash",
     color: wallet?.color ?? NONE_COLOR,
-    balance: wallet ? String(fromMinor(wallet.balance_minor, decimals)) : "",
+    balance: wallet ? decimalAmount(wallet.balance_minor, decimals) : "",
     creditLimit: wallet
-      ? String(fromMinor(wallet.credit_limit_minor, decimals))
+      ? decimalAmount(wallet.credit_limit_minor, decimals)
       : "",
     statementDay: wallet?.statement_day ? String(wallet.statement_day) : "",
     dueDay: wallet?.due_day ? String(wallet.due_day) : "",

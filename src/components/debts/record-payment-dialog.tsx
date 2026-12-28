@@ -35,7 +35,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { localDay } from "@/lib/dates"
-import { formatMoney, fromMinor } from "@/lib/money"
+import { formatMoney, decimalAmount } from "@/lib/money"
 import type { Debt, Wallet } from "@/lib/supabase/types"
 
 const NONE_ID = "none"
@@ -50,9 +50,9 @@ type Values = z.infer<typeof schema>
 
 function defaultAmountFor(debt: Debt, decimals: number): string {
   if (debt.kind === "installment" && debt.installment_amount_minor)
-    return String(fromMinor(debt.installment_amount_minor, decimals))
+    return decimalAmount(debt.installment_amount_minor, decimals)
   if (debt.kind === "flexi" && debt.minimum_payment_minor)
-    return String(fromMinor(debt.minimum_payment_minor, decimals))
+    return decimalAmount(debt.minimum_payment_minor, decimals)
   return ""
 }
 

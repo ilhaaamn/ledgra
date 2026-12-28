@@ -16,7 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { formatMoney, fromMinor, parseAmountToMinor } from "@/lib/money"
+import { formatMoney, decimalAmount, parseAmountToMinor } from "@/lib/money"
 import type {
   Envelope,
   Receipt,
@@ -63,7 +63,7 @@ export function ReceiptApprovalForm({
 }) {
   const totalDecimal =
     receipt.total_minor != null
-      ? fromMinor(receipt.total_minor, decimals).toFixed(decimals)
+      ? decimalAmount(receipt.total_minor, decimals)
       : ""
   const purchasedDate = receipt.purchased_at
     ? localDay(zone, new Date(receipt.purchased_at))

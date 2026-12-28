@@ -48,11 +48,7 @@ export default async function EnvelopesPage({
   const routeHouseholdId = routeParams?.householdId
   const selectedHouseholdId = routeHouseholdId ?? householdParam ?? undefined
 
-  const [envelopes, households] = await Promise.all([
-    getEnvelopesWithSpend(undefined, selectedHouseholdId),
-    getHouseholds(),
-  ])
-
+  const households = await getHouseholds()
   const defaultHouseholdId = households[0]?.id ?? ""
 
   const householdMap = new Map<string, Household>(
@@ -62,6 +58,7 @@ export default async function EnvelopesPage({
 
   const ledger = households.find(h => h.id === (selectedHouseholdId ?? defaultHouseholdId))
   if (!ledger) return <p>Select a household with a verified currency.</p>
+  const envelopes = await getEnvelopesWithSpend(undefined, selectedHouseholdId)
   const code = ledger.currency_code
   const decimals = decimalsFor(code)
 

@@ -12,10 +12,10 @@ export function createTransactionTool(code: string) {
     inputSchema: z.object({
       type: z.enum(["income", "expense"]).describe("Transaction type"),
       currency: z.literal(code),
-      amount: z.number().positive().refine(value => {
+      amount: z.string().refine(value => {
         try { return parseAmountToMinor(String(value), decimalsFor(code)) > 0 }
         catch { return false }
-      }).describe("Amount in major units (e.g., 5.500)"),
+      }).describe("Plain decimal string in major units (e.g., 5.500)"),
       merchant: z.string().optional().describe("Merchant or vendor name"),
       note: z.string().optional().describe("Additional note or description"),
       envelopeId: z.string().uuid().optional().describe("Envelope/category ID"),

@@ -64,7 +64,7 @@ type Values = z.infer<typeof schema>
 
 interface TransactionData {
   type: "income" | "expense"
-  amount: number
+  amount: string | number
   currency?: string
   merchant?: string
   note?: string
@@ -108,7 +108,7 @@ export function TransactionConfirmationCard({
 }: TransactionConfirmationCardProps) {
   const saving = useRef(false)
   const [isPending, startTransition] = useTransition()
-  const [savedAmount, setSavedAmount] = useState<number | null>(null)
+  const [savedAmount, setSavedAmount] = useState<string | number | null>(null)
   const [editOpen, setEditOpen] = useState(false)
 
   const envelopeName = data.envelopeId
@@ -318,7 +318,7 @@ function EditTransactionDialog({
     }
     onSave({
       type: values.type,
-      amount: Number(values.amount),
+      amount: values.amount,
       merchant: values.merchant || undefined,
       note: values.note || undefined,
       householdId: values.household_id,

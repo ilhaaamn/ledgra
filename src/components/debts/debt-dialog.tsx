@@ -35,7 +35,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { fromMinor } from "@/lib/money"
+import { decimalAmount } from "@/lib/money"
 import type { Debt, Envelope, Wallet } from "@/lib/supabase/types"
 
 const KIND_OPTIONS: { value: Debt["kind"]; label: string }[] = [
@@ -119,10 +119,10 @@ function defaultsFor(
     kind: debt?.kind ?? "personal",
     creditor: debt?.creditor ?? "",
     totalAmount: debt
-      ? String(fromMinor(debt.total_amount_minor ?? 0, decimals))
+      ? decimalAmount(debt.total_amount_minor ?? 0, decimals)
       : "",
     remainingAmount: debt
-      ? String(fromMinor(debt.remaining_minor ?? 0, decimals))
+      ? decimalAmount(debt.remaining_minor ?? 0, decimals)
       : "",
     interestRate: debt?.interest_rate ? String(debt.interest_rate) : "",
     paymentDay: debt?.payment_day ? String(debt.payment_day) : "",
@@ -130,10 +130,10 @@ function defaultsFor(
       ? String(debt.installment_count)
       : "",
     installmentAmount: debt?.installment_amount_minor
-      ? String(fromMinor(debt.installment_amount_minor, decimals))
+      ? decimalAmount(debt.installment_amount_minor, decimals)
       : "",
     minimumPayment: debt?.minimum_payment_minor
-      ? String(fromMinor(debt.minimum_payment_minor, decimals))
+      ? decimalAmount(debt.minimum_payment_minor, decimals)
       : "",
     note: debt?.note ?? "",
     envelopeId: debt?.envelope_id ?? NONE_ID,

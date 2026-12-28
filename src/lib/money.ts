@@ -26,12 +26,19 @@ export function fromMinor(minor: number, decimals: number): number {
   return minor / 10 ** decimals
 }
 
+// Preserve every minor digit in form values and Intl's decimal-string input.
+export function decimalAmount(minor: number, decimals: number): `${number}` {
+  const digits = String(Math.abs(minor)).padStart(decimals + 1, "0")
+  const sign = minor < 0 ? "-" : ""
+  return `${sign}${digits.slice(0, -decimals)}.${digits.slice(-decimals)}` as `${number}`
+}
+
 export function formatMoney(
   minor: number,
   code = "BHD",
   decimals = decimalsFor(code),
 ): string {
-  const value = fromMinor(minor, decimals)
+  const value = decimalAmount(minor, decimals)
   try {
     return new Intl.NumberFormat(undefined, {
       style: "currency",
@@ -40,7 +47,7 @@ export function formatMoney(
       maximumFractionDigits: decimals,
     }).format(value)
   } catch {
-    return `${value.toFixed(decimals)} ${code}`
+    return `${value} ${code}`
   }
 }
 

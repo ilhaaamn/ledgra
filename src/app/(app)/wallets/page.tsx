@@ -104,6 +104,7 @@ export default async function WalletsPage() {
             <WalletCard
               key={wallet.id}
               wallet={wallet}
+              owned={wallet.user_id === profile.id}
               code={wallet.currency_code!}
               decimals={decimalsFor(wallet.currency_code!)}
             />
@@ -115,10 +116,12 @@ export default async function WalletsPage() {
 }
 
 function WalletCard({
+  owned,
   wallet,
   code,
   decimals,
 }: {
+  owned: boolean
   wallet: WalletBalance
   code: string
   decimals: number
@@ -157,7 +160,7 @@ function WalletCard({
             {meta.label}
           </Badge>
         </CardTitle>
-        <CardAction>
+        {owned && <CardAction>
           <div className="flex gap-0.5">
             <WalletDialog
               mode="edit"
@@ -181,7 +184,7 @@ function WalletCard({
               }
             />
           </div>
-        </CardAction>
+        </CardAction>}
       </CardHeader>
       <CardContent className="space-y-2">
         {isCredit ? (

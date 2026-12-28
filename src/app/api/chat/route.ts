@@ -1,3 +1,4 @@
+import { canUseWallet } from "@/lib/wallet-access"
 import {
   convertToModelMessages,
   stepCountIs,
@@ -64,7 +65,7 @@ export async function POST(request: Request) {
     ...viewer, default_currency: ledger.currency_code,
     currency_decimals: decimalsFor(ledger.currency_code), timezone: ledger.reporting_timezone,
   }
-  const wallets = allWallets.filter(w => w.currency_code === ledger.currency_code)
+  const wallets = allWallets.filter(w => canUseWallet(w, ledger.id, ledger.currency_code))
   const systemPrompt = buildSystemPrompt({
     profile,
     envelopes,

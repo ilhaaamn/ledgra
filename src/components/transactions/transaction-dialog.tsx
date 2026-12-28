@@ -1,5 +1,6 @@
 "use client"
 
+import { canUseWallet } from "@/lib/wallet-access"
 import { useRef, useState, useTransition } from "react"
 import { localDay } from "@/lib/dates"
 import { decimalsFor } from "@/lib/money"
@@ -298,7 +299,7 @@ export function TransactionDialog({
                     </FormControl>
                     <SelectContent>
                       <SelectItem value={NONE_WALLET}>No wallet</SelectItem>
-                      {wallets.filter(w => w.currency_code === currencyCode).map((w) => (
+                      {wallets.filter(w => canUseWallet(w, selectedId, currencyCode)).map((w) => (
                         <SelectItem key={w.id} value={w.id}>
                           {w.name}
                         </SelectItem>

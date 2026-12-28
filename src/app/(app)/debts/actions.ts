@@ -137,6 +137,7 @@ export async function updateDebt(
     .update(updateValues)
     .eq("id", id)
     .eq("household_id", householdId)
+    .select("id").single()
   if (error) throw new Error(error.message)
 
   revalidatePath("/debts")
@@ -185,7 +186,7 @@ export async function recordDebtPayment(
     merchant: debt.creditor || debt.name,
     note: `Debt payment: ${debt.name}`,
     envelope_id: debt.envelope_id,
-    wallet_id: wallet_id ?? debt.wallet_id,
+    wallet_id: formData.has("wallet_id") ? wallet_id : debt.wallet_id,
     occurred_at,
     source: "manual",
     debt_id: debtId,
@@ -208,6 +209,8 @@ export async function recordDebtPayment(
     .from("debts")
     .update(updates)
     .eq("id", debtId)
+    .eq("household_id", householdId)
+    .select("id").single()
   if (updateError) throw new Error(updateError.message)
 
   revalidatePath("/debts")
@@ -227,6 +230,7 @@ export async function archiveDebt(householdId: string, id: string) {
     .update({ archived_at: new Date().toISOString() })
     .eq("id", id)
     .eq("household_id", householdId)
+    .select("id").single()
   if (error) throw new Error(error.message)
 
   revalidatePath("/debts")
@@ -240,6 +244,7 @@ export async function deleteDebt(householdId: string, id: string) {
 
   const { error } = await supabase.from("debts").delete().eq("id", id)
     .eq("household_id", householdId)
+    .select("id").single()
   if (error) throw new Error(error.message)
 
   revalidatePath("/debts")

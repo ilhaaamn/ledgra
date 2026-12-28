@@ -38,3 +38,15 @@ before using `supabase stop --project-id <printed-id> --no-backup` for that
 test project. Never reset an existing developer database for this suite.
 
 See [ledger policy and legacy rehearsal](../../docs/ledger-policy.md) for the separate pre-upgrade check.
+
+## Permission checks
+
+After the five-row baseline, a third household with the same currency isolates
+authorization from currency validation. The runner exercises the actual create
+and invite actions using the disposable server client. Only those actions use
+the local service key, with local grants for household and membership creation
+and profile reads. Permission checks run as signed-in members.
+
+Each cycle must print `Household permissions passed`. Checks cover allowed
+wallets, denied references and changes, removal, stale sessions and valid
+rejoining without restoring prior shares. See [household permissions](../../docs/household-permissions.md).

@@ -73,12 +73,13 @@ export function ReceiptApprovalForm({
   const [merchant, setMerchant] = useState(receipt.merchant ?? "")
   const [amount, setAmount] = useState(totalDecimal)
   const [occurredAt, setOccurredAt] = useState(purchasedDate)
+  const suggested = envelopes.find(e => e.id === receipt.suggested_envelope_id)?.id ?? NO_ENVELOPE
   const [envelopeId, setEnvelopeId] = useState(
-    receipt.suggested_envelope_id ?? NO_ENVELOPE,
+    suggested,
   )
   const [itemCategories, setItemCategories] = useState<ItemCategory[]>(() =>
     receipt.line_items.map((li) => ({
-      envelopeId: li.envelope_id ?? receipt.suggested_envelope_id ?? NO_ENVELOPE,
+      envelopeId: envelopes.find(e => e.id === li.envelope_id)?.id ?? suggested,
     })),
   )
   const [splits, setSplits] = useState<Split[]>([newSplit()])

@@ -48,6 +48,7 @@ export function DebtCard({
   envelopes: Envelope[]
   wallets: Wallet[]
 }) {
+  const canManage = !debt.wallet_id || wallets.some(w => w.id === debt.wallet_id)
   const meta = KIND_META[debt.kind]
   const progress =
     debt.total_amount_minor > 0
@@ -98,7 +99,7 @@ export function DebtCard({
             </span>
           ) : null}
         </CardTitle>
-        <CardAction>
+        {canManage && <CardAction>
           <div className="flex gap-0.5">
             <DebtDialog
               mode="edit"
@@ -135,7 +136,7 @@ export function DebtCard({
               }
             />
           </div>
-        </CardAction>
+        </CardAction>}
       </CardHeader>
       <CardContent className="space-y-2">
         <div className="flex items-baseline justify-between gap-2">
@@ -175,7 +176,9 @@ export function DebtCard({
           ) : null}
         </div>
 
-        {!isPaidOff ? (
+        {!canManage ? (
+          <p className="text-muted-foreground text-sm">Wallet access required to manage this debt.</p>
+        ) : !isPaidOff ? (
           <RecordPaymentDialog
             zone={zone}
             debt={debt}

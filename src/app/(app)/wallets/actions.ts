@@ -86,7 +86,7 @@ export async function updateWallet(id: string, formData: FormData) {
     throw new Error("Check wallet currency")
   const values = readForm(formData, decimalsFor(wallet.currency_code))
 
-  const { error } = await supabase.from("wallets").update(values).eq("id", id)
+  const { error } = await supabase.from("wallets").update(values).eq("id", id).select("id").single()
   if (error) throw new Error(error.message)
 
   revalidatePath("/wallets")
@@ -96,13 +96,8 @@ export async function updateWallet(id: string, formData: FormData) {
 export async function deleteWallet(id: string) {
   const { supabase } = await requireUser()
 
-  const { error: txError } = await supabase
-    .from("transactions")
-    .update({ wallet_id: null })
-    .eq("wallet_id", id)
-  if (txError) throw new Error(txError.message)
-
-  const { error } = await supabase.from("wallets").delete().eq("id", id)
+  // The foreign keys detach references only after an authorized deletion.
+  const { error } = await supabase.from("wallets").delete().eq("id", id).select("id").single()
   if (error) throw new Error(error.message)
 
   revalidatePath("/wallets")

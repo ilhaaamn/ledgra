@@ -1,3 +1,4 @@
+import { canUseWallet } from "@/lib/wallet-access"
 import { HandCoins, Plus } from "lucide-react"
 
 import { DebtCard } from "@/components/debts/debt-card"
@@ -56,7 +57,7 @@ export default async function DebtsPage({
   if (!ledger) return <p>Select a household with a verified currency.</p>
   const code = ledger.currency_code
   const decimals = decimalsFor(code)
-  const ccWallets = walletsResult.filter((w) => w.kind === "credit_card" && w.currency_code === code)
+  const ccWallets = walletsResult.filter((w) => w.kind === "credit_card" && canUseWallet(w, effectiveHouseholdId, code))
 
 
   return (
@@ -170,7 +171,7 @@ export default async function DebtsPage({
                       decimals={decimals}
                       householdId={debt.household_id}
                       envelopes={envelopes.filter(e => e.household_id === debt.household_id)}
-                      wallets={walletsResult.filter(w => w.currency_code === code)}
+                      wallets={walletsResult.filter(w => canUseWallet(w, debt.household_id, debt.currency_code))}
                     />
                   ))}
                 </div>

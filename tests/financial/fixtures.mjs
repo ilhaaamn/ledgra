@@ -322,6 +322,13 @@ await denied(db.from("transactions").delete().eq("id", posted.id))
 await result(a.db.from("household_wallets").insert({ household_id, wallet_id: walletA.id }))
 await result(db.from("household_wallets").insert({ household_id, wallet_id: own.id }))
 assert.deepEqual(await householdActions(shared).leaveHousehold(household_id), { success: true })
+const staleDebts = loadLibrary("../app/(app)/debts/actions", {
+  "@/lib/dates": dates, "@/lib/money": money, "@/lib/queries": shared.readers,
+  "next/cache": { revalidatePath: () => assert.fail("Revoked action refreshed") },
+})
+for (const mutate of [staleDebts.archiveDebt, staleDebts.deleteDebt]) {
+  await assert.rejects(mutate(household_id, debt.id), /single|object|row/i)
+}
 for (const fields of [{}, { wallet_id: own.id }, ...invalid]) await denied(write(fields))
 await denied(db.from("household_members").insert({ household_id, user_id: shared.user_id }))
 assert.deepEqual(await result(db.from("transactions").select().eq("household_id", household_id)), [])

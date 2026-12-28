@@ -4,6 +4,12 @@ drop policy household_members_insert on public.household_members;
 alter policy households_insert_creator on public.households
   with check (created_by = auth.uid());
 
+-- Revocation removes access without posting money. Even an unresolved
+-- household must allow an owner to unlink or leave.
+drop trigger ledger_units on public.household_wallets;
+create trigger ledger_units before insert or update on public.household_wallets
+  for each row execute function public.check_ledger_units();
+
 alter policy household_wallets_insert on public.household_wallets
   with check (public.is_household_member(household_id)
     and exists (select from public.wallets w where w.id = wallet_id

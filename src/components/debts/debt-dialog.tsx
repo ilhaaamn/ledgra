@@ -167,13 +167,17 @@ export function DebtDialog({
   const [pending, startTransition] = useTransition()
 
   const debtEnvelopes = envelopes.filter(
-    (e) => e.household_id === householdId && e.main_category === "debt",
+    (e) => e.household_id === householdId &&
+      (e.main_category === "debt" || e.id === debt?.envelope_id),
   )
-  const ccWallets = wallets.filter((w) => w.kind === "credit_card" && canUseWallet(w, householdId, currencyCode))
+  const walletOptions = wallets.filter(
+    w => canUseWallet(w, householdId, currencyCode) &&
+      (w.kind === "credit_card" || w.id === debt?.wallet_id),
+  )
 
   function initialValues(source?: Partial<Debt>) {
     const values = defaultsFor(source, decimals)
-    if (!ccWallets.some(w => w.id === values.walletId)) values.walletId = NONE_ID
+    if (!walletOptions.some(w => w.id === values.walletId)) values.walletId = NONE_ID
     if (!debtEnvelopes.some(e => e.id === values.envelopeId)) values.envelopeId = NONE_ID
     return values
   }
@@ -305,7 +309,7 @@ export function DebtDialog({
               />
             </div>
 
-            {ccWallets.length > 0 ? (
+            {walletOptions.length > 0 ? (
               <FormField
                 control={form.control}
                 name="walletId"
@@ -316,7 +320,7 @@ export function DebtDialog({
                       onValueChange={(v) => {
                         field.onChange(v)
                         if (v && v !== NONE_ID) {
-                          const wallet = ccWallets.find((w) => w.id === v)
+                          const wallet = walletOptions.find((w) => w.id === v)
                           if (wallet) form.setValue("creditor", wallet.name)
                         }
                       }}
@@ -329,7 +333,7 @@ export function DebtDialog({
                       </FormControl>
                       <SelectContent>
                         <SelectItem value={NONE_ID}>No card linked</SelectItem>
-                        {ccWallets.map((w) => (
+                        {walletOptions.map((w) => (
                           <SelectItem key={w.id} value={w.id}>
                             {w.name}
                           </SelectItem>

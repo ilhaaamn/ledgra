@@ -82,6 +82,17 @@ export async function checkPayments({ a, b, shared, walletA, walletB, privateA, 
     assert.deepEqual(await result(actor.db.from("transactions").select().eq("id", ordinary.id)), [])
   }
 
+  const opening = await plan(a, { remaining_minor: 360000 })
+  await check(opening, 360000, 1, 0)
+  const carry = await result(pay(request(opening, 60000)))
+  await check(opening, 300000, 2, 1)
+  await result(reverse(opening, carry))
+  await check(opening, 360000, 1, 0)
+  const fresh = await plan()
+  const edited = await result(a.db.from("debts").update({ remaining_minor: 360000 })
+    .eq("id", fresh.id).select().single())
+  await check(edited, 360000, 1, 0)
+
   const partial = await plan()
   const first = await result(pay(request(partial, 40000)))
   await check(partial, 460000, 0, 1)

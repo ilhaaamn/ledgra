@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache"
 
 import { decimalsFor, parseAmountToMinor } from "@/lib/money"
 import { requireLedger, requireUser } from "@/lib/queries"
-import type { Debt, DebtKind } from "@/lib/supabase/types"
+import type { DebtKind } from "@/lib/supabase/types"
 
 const ALLOWED_KINDS: DebtKind[] = ["installment", "flexi", "personal"]
 
@@ -60,7 +60,6 @@ function readForm(formData: FormData, decimals: number) {
     note,
     minimum_payment_minor: null as number | null,
     installment_count: null as number | null,
-    installments_paid: 0 as number,
     installment_amount_minor: null as number | null,
   }
 
@@ -82,7 +81,6 @@ function readForm(formData: FormData, decimals: number) {
     return {
       ...base,
       installment_count: countRaw,
-      installments_paid: 0,
       installment_amount_minor: amountMinor,
     }
   }
@@ -131,11 +129,9 @@ export async function updateDebt(
     throw new Error("Incompatible currency")
   const values = readForm(formData, decimalsFor(ledger.currency_code))
 
-  const { installments_paid: _skipped, ...updateValues } = values
-
   const { error } = await supabase
     .from("debts")
-    .update(updateValues)
+    .update(values)
     .eq("id", id)
     .eq("household_id", householdId)
     .select("id").single()

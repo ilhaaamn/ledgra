@@ -58,6 +58,31 @@ begin
     end if;
   end if;
   if tg_op = 'DELETE' then return old; end if;
+
+  -- Derive progress only on a new plan or a deliberate change to its
+  -- opening terms. Descriptive edits never reinterpret historic counters.
+  if tg_table_name = 'debts' then
+    if tg_op = 'INSERT' or
+       (new.total_amount_minor, new.remaining_minor, new.kind, new.installment_amount_minor,
+        new.installment_count) is distinct from
+       (old.total_amount_minor, old.remaining_minor, old.kind, old.installment_amount_minor,
+        old.installment_count) then
+      if new.remaining_minor not between 0 and new.total_amount_minor then
+        raise exception 'Check opening balance';
+      end if;
+      new.installments_paid := 0;
+      if new.kind = 'installment' then
+        if coalesce(new.installment_amount_minor, 0) <= 0 or coalesce(new.installment_count, 0) <= 0 then
+          raise exception 'Check installment terms';
+        end if;
+        new.installments_paid := case when new.remaining_minor = 0 then new.installment_count
+          else least(new.installment_count,
+            (new.total_amount_minor - new.remaining_minor) / new.installment_amount_minor) end;
+      end if;
+    elsif new.installments_paid is distinct from old.installments_paid then
+      raise insufficient_privilege using message = 'Installments follow payments';
+    end if;
+  end if;
   return new;
 end;
 $$;

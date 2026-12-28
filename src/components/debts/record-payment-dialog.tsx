@@ -78,6 +78,7 @@ export function RecordPaymentDialog({
   const step = (10 ** -decimals).toFixed(decimals)
 
   const saving = useRef(false)
+  const [unconfirmed, setUnconfirmed] = useState(false)
   const requestKey = `ledgra:payment:${householdId}:${debt.id}`
   const defaultAmount = defaultAmountFor(debt, decimals)
 
@@ -93,6 +94,7 @@ export function RecordPaymentDialog({
   function handleOpenChange(next: boolean) {
     if (saving.current) return
     if (next) {
+      setUnconfirmed(Boolean(sessionStorage.getItem(requestKey)))
       form.reset({
         amount: defaultAmountFor(debt, decimals),
         walletId: wallets.find(w => w.id === debt.wallet_id)?.id ?? NONE_ID,
@@ -114,12 +116,15 @@ export function RecordPaymentDialog({
 
       try {
         // Keep the same request across lost responses and same-tab reloads.
-        const id = sessionStorage.getItem(requestKey) ?? crypto.randomUUID()
+        const previous = sessionStorage.getItem(requestKey)
+        const id = previous ?? crypto.randomUUID()
         sessionStorage.setItem(requestKey, id)
         fd.set("request_id", id)
         const result = await recordDebtPayment(householdId, debt.id, fd)
         if (!result.ok) {
-          if (!result.unknown) sessionStorage.removeItem(requestKey)
+          // An invalid retry says nothing about an earlier lost response.
+          if (!previous && !result.unknown) sessionStorage.removeItem(requestKey)
+          else setUnconfirmed(true)
           toast.error(result.error)
           return
         }
@@ -127,6 +132,7 @@ export function RecordPaymentDialog({
         toast.success("Payment recorded")
         setOpen(false)
       } catch {
+        setUnconfirmed(true)
         toast.error("Payment unconfirmed. Check Activity before retrying.")
       } finally {
         saving.current = false
@@ -242,9 +248,25 @@ export function RecordPaymentDialog({
               )}
             />
 
+            {unconfirmed && (
+              <div role="status" className="space-y-2 text-sm">
+                <p>Check Activity first. Retry with the original details to confirm the earlier payment.</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => {
+                    sessionStorage.removeItem(requestKey)
+                    setUnconfirmed(false)
+                  }}
+                >
+                  I checked Activity. Start a new payment
+                </Button>
+              </div>
+            )}
             <DialogFooter>
               <Button type="submit" disabled={pending}>
-                {pending ? "Recording…" : "Record payment"}
+                {pending ? "Recording…" : unconfirmed ? "Retry payment" : "Record payment"}
               </Button>
             </DialogFooter>
           </form>

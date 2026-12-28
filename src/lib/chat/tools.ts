@@ -2,22 +2,25 @@ import { tool } from "ai"
 import { z } from "zod"
 
 import { createClient } from "@/lib/supabase/server"
-import { getEnvelopesWithSpend } from "@/lib/queries"
-import { formatMoney } from "@/lib/money"
+import { calendarRange, parseDateRange } from "@/lib/dates"
+import { getHouseholds, getMonthlyTotals, getEnvelopesWithSpend } from "@/lib/queries"
+import { formatMoney, groupByCurrency, parseAmountToMinor, decimalsFor } from "@/lib/money"
 
-export function createTransactionTool() {
+export function createTransactionTool(code: string) {
   return tool({
     description: "Extract and prepare a new financial transaction (income or expense) for user confirmation",
     inputSchema: z.object({
       type: z.enum(["income", "expense"]).describe("Transaction type"),
-      amount: z.number().positive().describe("Amount in major units (e.g., 5.500)"),
+      currency: z.literal(code),
+      amount: z.number().positive().refine(value => {
+        try { return parseAmountToMinor(String(value), decimalsFor(code)) > 0 }
+        catch { return false }
+      }).describe("Amount in major units (e.g., 5.500)"),
       merchant: z.string().optional().describe("Merchant or vendor name"),
       note: z.string().optional().describe("Additional note or description"),
       envelopeId: z.string().uuid().optional().describe("Envelope/category ID"),
       walletId: z.string().uuid().optional().describe("Wallet ID"),
-      occurredAt: z
-        .string()
-        .datetime()
+      occurredAt: z.union([z.iso.date(), z.iso.datetime({ offset: true })])
         .optional()
         .describe("Transaction date (ISO format)"),
     }),
@@ -28,14 +31,16 @@ export function querySpendingTool(
   householdId: string,
   decimals: number,
   currencyCode: string,
+  zone: string,
 ) {
   return tool({
     description: "Query spending data with optional filters",
     inputSchema: z.object({
+      allHouseholds: z.boolean().optional().describe("Only for explicit all-household summaries"),
       dateRange: z
         .object({
-          from: z.string().describe("Start date (YYYY-MM-DD)"),
-          to: z.string().describe("End date (YYYY-MM-DD)"),
+          from: z.iso.date().describe("Start date (YYYY-MM-DD)"),
+          to: z.iso.date().describe("End date (YYYY-MM-DD)"),
         })
         .optional()
         .describe("Date range filter"),
@@ -52,20 +57,33 @@ export function querySpendingTool(
         .optional()
         .describe("Max transactions to return"),
     }),
-    execute: async ({ dateRange, envelopeId, limit }) => {
+    execute: async ({ dateRange, envelopeId, limit, allHouseholds }) => {
+      if (allHouseholds) {
+        const groups = groupByCurrency(await getHouseholds())
+        const summaries = await Promise.all(groups.map(async ([currency, ledgers]) => {
+          const totals = await Promise.all(ledgers.map(h => getMonthlyTotals(
+            parseDateRange(dateRange?.from, dateRange?.to, h.reporting_timezone), h.id,
+          )))
+          const income = totals.reduce((n, row) => n + row.income, 0)
+          const expense = totals.reduce((n, row) => n + row.expense, 0)
+          return { currency, income: formatMoney(income, currency), expense: formatMoney(expense, currency),
+            net: formatMoney(income - expense, currency) }
+        }))
+        return { success: true, summaries }
+      }
       const supabase = await createClient()
 
       let query = supabase
         .from("transactions")
         .select("id, type, amount_minor, merchant, note, occurred_at, envelope_id")
         .eq("household_id", householdId)
+        .eq("currency_code", currencyCode)
         .order("occurred_at", { ascending: false })
         .limit(limit || 50)
 
       if (dateRange) {
-        query = query
-          .gte("occurred_at", dateRange.from)
-          .lt("occurred_at", dateRange.to + "T23:59:59")
+        const { start, end } = calendarRange(dateRange.from, dateRange.to, zone)
+        query = query.gte("occurred_at", start).lt("occurred_at", end)
       }
 
       if (envelopeId) {

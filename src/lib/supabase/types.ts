@@ -24,6 +24,8 @@ export type ReceiptLineItem = {
 }
 
 export type Household = {
+  reporting_timezone: string | null
+  currency_code: string | null
   id: string
   name: string
   invite_code: string
@@ -54,6 +56,7 @@ export type Profile = {
 }
 
 export type Envelope = {
+  currency_code: string | null
   id: string
   user_id: string
   household_id: string
@@ -68,6 +71,7 @@ export type Envelope = {
 }
 
 export type Wallet = {
+  currency_code: string | null
   id: string
   user_id: string
   name: string
@@ -83,6 +87,8 @@ export type Wallet = {
 }
 
 export type Transaction = {
+  reporting_timezone?: string
+  currency_code: string | null
   id: string
   user_id: string
   household_id: string
@@ -100,6 +106,7 @@ export type Transaction = {
 }
 
 export type Receipt = {
+  currency_code: string | null
   id: string
   user_id: string
   household_id: string
@@ -118,6 +125,7 @@ export type Receipt = {
 }
 
 export type Asset = {
+  currency_code: string | null
   id: string
   user_id: string
   household_id: string
@@ -132,6 +140,7 @@ export type Asset = {
 }
 
 export type Debt = {
+  currency_code: string | null
   id: string
   user_id: string
   household_id: string

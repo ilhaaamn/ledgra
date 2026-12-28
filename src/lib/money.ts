@@ -44,9 +44,26 @@ export function formatMoney(
   }
 }
 
+// Convert decimal digits directly. Never strip punctuation or round user input.
 export function parseAmountToMinor(input: string, decimals: number): number {
-  const cleaned = input.replace(/[^0-9.-]/g, "")
-  const value = Number.parseFloat(cleaned)
-  if (Number.isNaN(value)) return 0
-  return toMinor(value, decimals)
+  const value = input.trim()
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value)
+  if (!match || ![2, 3].includes(decimals) || (match[3]?.length ?? 0) > decimals) {
+    throw new Error("Enter a plain decimal amount within the currency precision.")
+  }
+  const minor = Number(match[1] + match[2] + (match[3] ?? "").padEnd(decimals, "0"))
+  if (!Number.isSafeInteger(minor)) throw new Error("Amount is too large.")
+  return minor
+}
+
+export function groupByCurrency<T extends { currency_code: string | null }>(rows: T[]) {
+  const groups = new Map<string, T[]>()
+  for (const row of rows) {
+    const code = row.currency_code
+    if (!code) continue
+    const group = groups.get(code) ?? []
+    group.push(row)
+    groups.set(code, group)
+  }
+  return Array.from(groups.entries())
 }

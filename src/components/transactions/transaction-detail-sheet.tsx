@@ -17,12 +17,13 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
-import { formatMoney } from "@/lib/money"
+import { decimalsFor, formatMoney } from "@/lib/money"
 import { cn } from "@/lib/utils"
 import type { Envelope, Receipt, Transaction, Wallet } from "@/lib/supabase/types"
 
-function formatFullDate(iso: string) {
+function formatFullDate(iso: string, timeZone?: string) {
   return new Date(iso).toLocaleDateString(undefined, {
+    timeZone,
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -94,8 +95,7 @@ export function TransactionDetailSheet({
   transaction,
   envelopeName,
   walletName,
-  currency,
-  decimals,
+  currency: fallback,
   envelopes,
   wallets,
   trigger,
@@ -113,6 +113,8 @@ export function TransactionDetailSheet({
   defaultOpen?: boolean
   onSheetClose?: () => void
 }) {
+  const currency = transaction.currency_code ?? fallback
+  const decimals = decimalsFor(currency)
   const [open, setOpen] = useState(defaultOpen)
   const [receipt, setReceipt] = useState<Receipt | null>(null)
   const [loading, startLoading] = useTransition()
@@ -170,7 +172,7 @@ export function TransactionDetailSheet({
               <SheetTitle className="truncate">{label}</SheetTitle>
               <SheetDescription>
                 {income ? "Income" : "Expense"} ·{" "}
-                {formatFullDate(transaction.occurred_at)}
+                {formatFullDate(transaction.occurred_at, transaction.reporting_timezone)}
               </SheetDescription>
             </div>
           </div>
@@ -207,7 +209,7 @@ export function TransactionDetailSheet({
             </Badge>
           </DetailRow>
           <DetailRow label="Date">
-            {formatFullDate(transaction.occurred_at)}
+            {formatFullDate(transaction.occurred_at, transaction.reporting_timezone)}
           </DetailRow>
 
           {transaction.receipt_id ? (

@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache"
 
-import { parseAmountToMinor } from "@/lib/money"
-import { getProfile, requireUser } from "@/lib/queries"
+import { decimalsFor, parseAmountToMinor } from "@/lib/money"
+import { requireLedger, requireUser } from "@/lib/queries"
 import type { EnvelopeMainCategory } from "@/lib/supabase/types"
 
 const ALLOWED_COLORS = ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"]
@@ -24,8 +24,10 @@ function parseMainCategory(value: string): EnvelopeMainCategory {
 
 export async function createEnvelope(householdId: string, formData: FormData) {
   const { supabase, user } = await requireUser()
-  const profile = await getProfile()
-  const decimals = profile.currency_decimals
+  const ledger = await requireLedger(householdId)
+  if (formData.has("currency_code") && formData.get("currency_code") !== ledger.currency_code)
+    throw new Error("Incompatible currency")
+  const decimals = decimalsFor(ledger.currency_code)
 
   const name = String(formData.get("name") ?? "").trim()
   const monthlyLimitRaw = String(formData.get("monthlyLimit") ?? "0")
@@ -47,7 +49,7 @@ export async function createEnvelope(householdId: string, formData: FormData) {
 
   const { error } = await supabase.from("envelopes").insert({
     user_id: user.id,
-    household_id: householdId,
+    household_id: householdId, currency_code: ledger.currency_code,
     name,
     main_category,
     monthly_limit_minor,
@@ -65,8 +67,10 @@ export async function createEnvelope(householdId: string, formData: FormData) {
 
 export async function updateEnvelope(householdId: string, id: string, formData: FormData) {
   const { supabase } = await requireUser()
-  const profile = await getProfile()
-  const decimals = profile.currency_decimals
+  const ledger = await requireLedger(householdId)
+  if (formData.has("currency_code") && formData.get("currency_code") !== ledger.currency_code)
+    throw new Error("Incompatible currency")
+  const decimals = decimalsFor(ledger.currency_code)
 
   const name = String(formData.get("name") ?? "").trim()
   const monthlyLimitRaw = String(formData.get("monthlyLimit") ?? "0")
@@ -95,9 +99,10 @@ export async function updateEnvelope(householdId: string, id: string, formData: 
       rollover,
       color,
       emoticon,
-      household_id: householdId,
+      household_id: householdId, currency_code: ledger.currency_code,
     })
     .eq("id", id)
+    .eq("household_id", householdId)
   if (error) throw new Error(error.message)
 
   revalidatePath("/envelopes")

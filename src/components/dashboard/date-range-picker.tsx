@@ -2,7 +2,7 @@
 
 import { CalendarRange } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useCallback, useState } from "react"
+import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -12,9 +12,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { dateKey, rangeLabel, type DateRange } from "@/lib/dates"
+import { parseDateRange, dateKey, rangeLabel, type DateRange } from "@/lib/dates"
 
-type Preset = { label: string; getRange: () => DateRange }
+type Preset = { label: string; getRange: (today: Date) => DateRange }
 
 const startOfDay = (d: Date) =>
   new Date(d.getFullYear(), d.getMonth(), d.getDate())
@@ -22,8 +22,8 @@ const startOfDay = (d: Date) =>
 const PRESETS: Preset[] = [
   {
     label: "Last 7 days",
-    getRange: () => {
-      const to = startOfDay(new Date())
+    getRange: (today) => {
+      const to = startOfDay(today)
       const from = new Date(to)
       from.setDate(from.getDate() - 6)
       return { from, to }
@@ -31,8 +31,8 @@ const PRESETS: Preset[] = [
   },
   {
     label: "Last 30 days",
-    getRange: () => {
-      const to = startOfDay(new Date())
+    getRange: (today) => {
+      const to = startOfDay(today)
       const from = new Date(to)
       from.setDate(from.getDate() - 29)
       return { from, to }
@@ -40,8 +40,8 @@ const PRESETS: Preset[] = [
   },
   {
     label: "This month",
-    getRange: () => {
-      const now = new Date()
+    getRange: (today) => {
+      const now = today
       return {
         from: new Date(now.getFullYear(), now.getMonth(), 1),
         to: startOfDay(now),
@@ -50,8 +50,8 @@ const PRESETS: Preset[] = [
   },
   {
     label: "Last month",
-    getRange: () => {
-      const now = new Date()
+    getRange: (today) => {
+      const now = today
       return {
         from: new Date(now.getFullYear(), now.getMonth() - 1, 1),
         to: new Date(now.getFullYear(), now.getMonth(), 0),
@@ -60,8 +60,8 @@ const PRESETS: Preset[] = [
   },
   {
     label: "Year to date",
-    getRange: () => {
-      const now = new Date()
+    getRange: (today) => {
+      const now = today
       return {
         from: new Date(now.getFullYear(), 0, 1),
         to: startOfDay(now),
@@ -70,7 +70,8 @@ const PRESETS: Preset[] = [
   },
 ]
 
-export function DateRangePicker({ selected }: { selected: DateRange }) {
+export function DateRangePicker({ selected: keys, zone }: { selected: { from: string; to: string }; zone?: string }) {
+  const selected = parseDateRange(keys.from, keys.to, zone)
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -78,20 +79,17 @@ export function DateRangePicker({ selected }: { selected: DateRange }) {
   const [from, setFrom] = useState(dateKey(selected.from))
   const [to, setTo] = useState(dateKey(selected.to))
 
-  const apply = useCallback(
-    (range: DateRange) => {
+  function apply(range: DateRange) {
       const params = new URLSearchParams(searchParams.toString())
       params.set("from", dateKey(range.from))
       params.set("to", dateKey(range.to))
       router.push(`${pathname}?${params.toString()}`)
       setOpen(false)
-    },
-    [pathname, router, searchParams],
-  )
+  }
 
   const applyManual = () => {
-    const fromDate = new Date(from)
-    const toDate = new Date(to)
+    const fromDate = new Date(from + "T00:00:00")
+    const toDate = new Date(to + "T00:00:00")
     if (Number.isNaN(fromDate.getTime()) || Number.isNaN(toDate.getTime())) return
     const ordered =
       fromDate.getTime() <= toDate.getTime()
@@ -116,7 +114,7 @@ export function DateRangePicker({ selected }: { selected: DateRange }) {
                 key={preset.label}
                 variant="secondary"
                 size="sm"
-                onClick={() => apply(preset.getRange())}
+                onClick={() => apply(preset.getRange(parseDateRange(undefined, undefined, zone).to))}
               >
                 {preset.label}
               </Button>

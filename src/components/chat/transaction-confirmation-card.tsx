@@ -8,7 +8,8 @@ import { z } from "zod"
 import { toast } from "sonner"
 
 import { createTransaction } from "@/app/(app)/transactions/actions"
-import { formatMoney, toMinor } from "@/lib/money"
+import { localDay } from "@/lib/dates"
+import { formatMoney, parseAmountToMinor } from "@/lib/money"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import {
@@ -64,6 +65,7 @@ type Values = z.infer<typeof schema>
 interface TransactionData {
   type: "income" | "expense"
   amount: number
+  currency?: string
   merchant?: string
   note?: string
   envelopeId?: string
@@ -88,11 +90,9 @@ interface TransactionConfirmationCardProps {
   }) => void
 }
 
-function todayInputValue() {
-  const d = new Date()
-  const m = String(d.getMonth() + 1).padStart(2, "0")
-  const day = String(d.getDate()).padStart(2, "0")
-  return `${d.getFullYear()}-${m}-${day}`
+function entryDay(value: string | undefined, household?: Household) {
+  if (value?.length === 10) return value
+  return localDay(household?.reporting_timezone ?? "UTC", value ? new Date(value) : new Date())
 }
 
 export function TransactionConfirmationCard({
@@ -119,15 +119,16 @@ export function TransactionConfirmationCard({
     ? wallets.find((w) => w.id === data.walletId)?.name
     : undefined
 
-  const formattedAmount = formatMoney(
-    toMinor(savedAmount ?? data.amount, decimals),
-    currencyCode,
-    decimals,
-  )
+  function displayAmount() {
+    try {
+      return formatMoney(parseAmountToMinor(String(savedAmount ?? data.amount), decimals), currencyCode, decimals)
+    } catch {
+      return "Check amount"
+    }
+  }
+  const formattedAmount = displayAmount()
 
-  const transactionDate = data.occurredAt
-    ? new Date(data.occurredAt).toLocaleDateString()
-    : new Date().toLocaleDateString()
+  const transactionDate = entryDay(data.occurredAt, households[0])
 
   function handleConfirm(customData?: TransactionData & { householdId?: string }) {
     if (saving.current) return
@@ -135,6 +136,7 @@ export function TransactionConfirmationCard({
     startTransition(async () => {
       const entry = customData ?? data
       const fd = new FormData()
+      fd.set("currency_code", data.currency ?? currencyCode)
       fd.set("type", entry.type)
       fd.set("amount", String(entry.amount))
       fd.set("merchant", entry.merchant ?? "")
@@ -300,9 +302,7 @@ function EditTransactionDialog({
       household_id: householdId,
       envelope_id: data.envelopeId ?? NONE_ENVELOPE,
       wallet_id: data.walletId ?? NONE_WALLET,
-      occurred_at: data.occurredAt
-        ? new Date(data.occurredAt).toISOString().split("T")[0]
-        : todayInputValue(),
+      occurred_at: entryDay(data.occurredAt, households[0]),
       note: data.note ?? "",
     },
   })
@@ -310,6 +310,12 @@ function EditTransactionDialog({
   const step = (10 ** -decimals).toFixed(decimals)
 
   function onSubmit(values: Values) {
+    try {
+      if (parseAmountToMinor(values.amount, decimals) <= 0) throw new Error()
+    } catch {
+      form.setError("amount", { message: "Check amount and decimal places." })
+      return
+    }
     onSave({
       type: values.type,
       amount: Number(values.amount),
@@ -322,9 +328,7 @@ function EditTransactionDialog({
           : values.envelope_id,
       walletId:
         values.wallet_id === NONE_WALLET ? undefined : values.wallet_id,
-      occurredAt: values.occurred_at
-        ? new Date(values.occurred_at).toISOString()
-        : undefined,
+      occurredAt: values.occurred_at || undefined,
     })
   }
 

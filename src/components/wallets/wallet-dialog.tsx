@@ -140,6 +140,7 @@ export function WalletDialog({
   function onSubmit(values: Values) {
     startTransition(async () => {
       const fd = new FormData()
+      fd.set("currency_code", currencyCode)
       fd.set("name", values.name)
       fd.set("kind", values.kind)
       fd.set("color", values.color)

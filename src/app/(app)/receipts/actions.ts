@@ -1,15 +1,17 @@
 "use server"
 
+import { postingInstant } from "@/lib/dates"
 import { revalidatePath } from "next/cache"
 
-import { parseAmountToMinor } from "@/lib/money"
-import { requireUser } from "@/lib/queries"
+import { decimalsFor, parseAmountToMinor } from "@/lib/money"
+import { requireLedger, requireUser } from "@/lib/queries"
 
 export async function registerReceipt(householdId: string, storagePaths: string[]) {
   const { supabase, user } = await requireUser()
+  const ledger = await requireLedger(householdId)
   const { data, error } = await supabase
     .from("receipts")
-    .insert({ user_id: user.id, household_id: householdId, storage_paths: storagePaths, status: "pending" })
+    .insert({ user_id: user.id, household_id: householdId, currency_code: ledger.currency_code, storage_paths: storagePaths, status: "pending" })
     .select("id")
     .single()
   if (error) throw new Error(error.message)
@@ -44,9 +46,10 @@ function parseJsonArray<T>(raw: string): T[] {
   if (!raw) return []
   try {
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as T[]) : []
+    if (Array.isArray(parsed)) return parsed as T[]
+    throw new Error("Expected array")
   } catch {
-    return []
+    throw new Error("Invalid receipt allocations")
   }
 }
 
@@ -60,16 +63,18 @@ export async function approveReceipt(householdId: string, formData: FormData) {
   const amountInput = String(formData.get("amount") ?? "0")
   const occurredAt = String(formData.get("occurred_at") ?? "")
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("currency_decimals")
-    .eq("id", user.id)
-    .maybeSingle()
-  const decimals = profile?.currency_decimals ?? 3
+  const ledger = await requireLedger(householdId)
+  const { data: receipt } = await supabase.from("receipts").select("currency_code, status, raw_ai")
+    .eq("id", receiptId).eq("household_id", householdId).single()
+  const detected = (receipt?.raw_ai as { currency?: string } | null)?.currency
+  if (!receipt || receipt.status !== "done" || receipt.currency_code !== ledger.currency_code ||
+      (detected && detected.trim().toUpperCase() !== ledger.currency_code) ||
+      (formData.has("currency_code") && formData.get("currency_code") !== ledger.currency_code))
+    throw new Error("Check receipt status and currency.")
+  const decimals = decimalsFor(ledger.currency_code)
   const totalMinor = parseAmountToMinor(amountInput, decimals)
-  const occurredAtIso = occurredAt
-    ? new Date(occurredAt).toISOString()
-    : new Date().toISOString()
+  if (totalMinor <= 0) throw new Error("Invalid receipt amount")
+  const occurredAtIso = postingInstant(occurredAt, ledger.reporting_timezone)
 
   const splits = parseJsonArray<WalletSplitInput>(
     String(formData.get("wallet_splits") ?? ""),
@@ -81,7 +86,7 @@ export async function approveReceipt(householdId: string, formData: FormData) {
           : null,
       amount_minor: parseAmountToMinor(String(s.amount ?? "0"), decimals),
     }))
-    .filter((s) => s.wallet_id && s.amount_minor > 0)
+  if (splits.some(s => !s.wallet_id || s.amount_minor <= 0)) throw new Error("Invalid split")
 
   const totalAssigned = splits.reduce((sum, s) => sum + s.amount_minor, 0)
   if (splits.length > 0 && totalAssigned !== totalMinor) {
@@ -93,13 +98,16 @@ export async function approveReceipt(householdId: string, formData: FormData) {
   )
     .map((c) => ({
       envelope_id: typeof c.envelope_id === "string" ? c.envelope_id : null,
-      amount_minor: Math.round(Number(c.amount_minor) || 0),
+      amount_minor: typeof c.amount_minor === "number" ? c.amount_minor : NaN,
     }))
-    .filter((c) => c.envelope_id && c.amount_minor > 0)
+    .filter((c) => {
+      if (!Number.isSafeInteger(c.amount_minor) || c.amount_minor < 0) throw new Error("Invalid item amount")
+      return c.envelope_id && c.amount_minor > 0
+    })
 
   const base = {
     user_id: user.id,
-    household_id: householdId,
+    household_id: householdId, currency_code: ledger.currency_code,
     type: "expense" as const,
     merchant: merchant || null,
     occurred_at: occurredAtIso,
@@ -122,6 +130,8 @@ export async function approveReceipt(householdId: string, formData: FormData) {
       (sum, c) => sum + c.amount_minor,
       0,
     )
+    if (categorizedTotal > totalMinor)
+      throw new Error("Check receipt allocations")
     rows = categories.map((c) => ({
       ...base,
       envelope_id: c.envelope_id,
@@ -155,6 +165,24 @@ export async function approveReceipt(householdId: string, formData: FormData) {
         amount_minor: totalMinor,
       },
     ]
+  }
+
+  // Apply wallet splits in form order without dropping category allocations.
+  if (categories.length && splits.length > 1) {
+    let index = 0
+    let available = splits[index].amount_minor
+    rows = rows.flatMap(row => {
+      const parts = []
+      let remaining = row.amount_minor
+      while (remaining > 0) {
+        if (!available) available = splits[++index].amount_minor
+        const amount = Math.min(available, remaining)
+        parts.push({ ...row, wallet_id: splits[index].wallet_id, amount_minor: amount })
+        available -= amount
+        remaining -= amount
+      }
+      return parts
+    })
   }
 
   // Merge rows that share the same envelope and wallet so that the

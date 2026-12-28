@@ -34,6 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { localDay } from "@/lib/dates"
 import { formatMoney, fromMinor } from "@/lib/money"
 import type { Debt, Wallet } from "@/lib/supabase/types"
 
@@ -47,10 +48,6 @@ const schema = z.object({
 
 type Values = z.infer<typeof schema>
 
-function todayISODate() {
-  return new Date().toISOString().split("T")[0]
-}
-
 function defaultAmountFor(debt: Debt, decimals: number): string {
   if (debt.kind === "installment" && debt.installment_amount_minor)
     return String(fromMinor(debt.installment_amount_minor, decimals))
@@ -63,6 +60,7 @@ export function RecordPaymentDialog({
   debt,
   code,
   decimals,
+  zone,
   householdId,
   wallets,
   trigger,
@@ -70,6 +68,7 @@ export function RecordPaymentDialog({
   debt: Debt
   code: string
   decimals: number
+  zone: string
   householdId: string
   wallets: Wallet[]
   trigger: React.ReactNode
@@ -85,7 +84,7 @@ export function RecordPaymentDialog({
     defaultValues: {
       amount: defaultAmount,
       walletId: debt.wallet_id ?? NONE_ID,
-      occurredAt: todayISODate(),
+      occurredAt: localDay(zone),
     },
   })
 
@@ -94,7 +93,7 @@ export function RecordPaymentDialog({
       form.reset({
         amount: defaultAmountFor(debt, decimals),
         walletId: debt.wallet_id ?? NONE_ID,
-        occurredAt: todayISODate(),
+        occurredAt: localDay(zone),
       })
     }
     setOpen(next)
@@ -103,6 +102,7 @@ export function RecordPaymentDialog({
   function onSubmit(values: Values) {
     startTransition(async () => {
       const fd = new FormData()
+      fd.set("currency_code", code)
       fd.set("amount", values.amount)
       fd.set("wallet_id", values.walletId === NONE_ID ? "" : values.walletId)
       fd.set("occurred_at", values.occurredAt)

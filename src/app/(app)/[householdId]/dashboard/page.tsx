@@ -16,15 +16,14 @@ import {
 } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
-import { parseDateRange, rangeLabel } from "@/lib/dates"
-import { formatMoney } from "@/lib/money"
+import { dateKey, parseDateRange, rangeLabel } from "@/lib/dates"
+import { decimalsFor, formatMoney } from "@/lib/money"
 import {
   getEnvelopes,
   getEnvelopesWithSpend,
   getHousehold,
   getHouseholdMembersWithProfiles,
   getMonthlyTotals,
-  getProfile,
   getRecentTransactions,
   getTrend,
   getWallets,
@@ -40,13 +39,13 @@ export default async function HouseholdDashboardPage({
 }) {
   const { householdId } = await params
   const { from, to, member } = await searchParams
-  const range = parseDateRange(from, to)
+  const household = await getHousehold(householdId)
+  if (!household) return null
+  const range = parseDateRange(from, to, household.reporting_timezone)
   const userId = member || undefined
 
-  const [household, profile, totals, envelopes, trend, recent, allEnvelopes, wallets, members] =
+  const [totals, envelopes, trend, recent, allEnvelopes, wallets, members] =
     await Promise.all([
-      getHousehold(householdId),
-      getProfile(),
       getMonthlyTotals(range, householdId, userId),
       getEnvelopesWithSpend(range, householdId, userId),
       getTrend(range, householdId, userId),
@@ -56,10 +55,8 @@ export default async function HouseholdDashboardPage({
       getHouseholdMembersWithProfiles(householdId),
     ])
 
-  if (!household) return null
-
-  const code = profile.default_currency
-  const decimals = profile.currency_decimals
+  const code = household.currency_code
+  const decimals = decimalsFor(code)
   const fmt = (m: number) => formatMoney(m, code, decimals)
 
   const breakdown = envelopes
@@ -77,11 +74,11 @@ export default async function HouseholdDashboardPage({
           <h1 className="text-3xl font-extrabold tracking-tighter sm:text-4xl">
             {household.name}
           </h1>
-          <p className="text-muted-foreground text-sm">{rangeLabel(range)}</p>
+          <p className="text-muted-foreground text-sm">{rangeLabel(range)} · {code} · {household.reporting_timezone}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <MemberFilter members={members} selected={member ?? null} />
-          <DateRangePicker selected={range} />
+          <DateRangePicker key={rangeLabel(range)} selected={{ from: dateKey(range.from), to: dateKey(range.to) }} zone={household.reporting_timezone} />
           <Button asChild variant="outline" size="sm">
             <Link href={`/${householdId}/settings`}>Settings</Link>
           </Button>

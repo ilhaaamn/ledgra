@@ -9,10 +9,12 @@ import { createOpenAI } from "@ai-sdk/openai"
 import {
   requireUser,
   getProfile,
+  getHousehold,
   getEnvelopes,
   getWallets,
   getRecentTransactions,
 } from "@/lib/queries"
+import { decimalsFor } from "@/lib/money"
 import { buildSystemPrompt } from "@/lib/chat/system-prompt"
 import {
   createTransactionTool,
@@ -30,7 +32,7 @@ const chatModel = process.env.AI_CHAT_MODEL ?? "openai/gpt-4o"
 export const maxDuration = 30
 
 export async function POST(request: Request) {
-  const { user } = await requireUser()
+  await requireUser()
 
   const { messages, householdId }: { messages: UIMessage[]; householdId: string } =
     await request.json()
@@ -49,13 +51,20 @@ export async function POST(request: Request) {
     )
   }
 
-  const [profile, envelopes, wallets, recentTransactions] = await Promise.all([
+  const ledger = await getHousehold(householdId)
+  if (!ledger) return Response.json({ error: "Check household currency." }, { status: 400 })
+  const [viewer, envelopes, allWallets, recentTransactions] = await Promise.all([
     getProfile(),
     getEnvelopes(householdId),
     getWallets(),
     getRecentTransactions(20, undefined, householdId),
   ])
 
+  const profile = {
+    ...viewer, default_currency: ledger.currency_code,
+    currency_decimals: decimalsFor(ledger.currency_code), timezone: ledger.reporting_timezone,
+  }
+  const wallets = allWallets.filter(w => w.currency_code === ledger.currency_code)
   const systemPrompt = buildSystemPrompt({
     profile,
     envelopes,
@@ -68,11 +77,12 @@ export async function POST(request: Request) {
     system: systemPrompt,
     messages: await convertToModelMessages(messages),
     tools: {
-      createTransaction: createTransactionTool(),
+      createTransaction: createTransactionTool(ledger.currency_code),
       querySpending: querySpendingTool(
         householdId,
         profile.currency_decimals,
         profile.default_currency,
+        profile.timezone,
       ),
       getBudgetStatus: getBudgetStatusTool(
         householdId,

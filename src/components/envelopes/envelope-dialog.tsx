@@ -143,6 +143,7 @@ export function EnvelopeDialog({
     startTransition(async () => {
       const fd = new FormData()
       fd.set("name", values.name)
+      fd.set("currency_code", currencyCode)
       fd.set("householdId", values.householdId)
       fd.set("mainCategory", values.mainCategory)
       fd.set("monthlyLimit", String(values.monthlyLimit))
@@ -209,7 +210,7 @@ export function EnvelopeDialog({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {households.map((h) => (
+                      {households.filter(h => h.currency_code === currencyCode).map((h) => (
                         <SelectItem key={h.id} value={h.id}>
                           {h.name}
                         </SelectItem>

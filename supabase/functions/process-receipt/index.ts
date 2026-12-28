@@ -1,3 +1,5 @@
+import { toMinor } from "./amount.ts"
+import { Temporal } from "npm:@js-temporal/polyfill@0.5.1"
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "jsr:@supabase/supabase-js@2"
 
@@ -38,7 +40,7 @@ Return ONLY a JSON object with this exact shape:
 {
   "merchant": string|null,
   "purchased_at": string|null (ISO 8601 if a date/time is visible, else null),
-  "currency": string|null,
+  "currency": ISO 4217 code or null,
   "total": number|null (grand total as a decimal number),
   "tax": number|null (tax amount as a decimal number, else null),
   "line_items": [{ "description": string, "quantity": number|null, "amount": number }]
@@ -66,11 +68,6 @@ async function resolveReceiptId(
   return data?.id ?? null
 }
 
-function toMinor(value: number | null, decimals: number): number | null {
-  if (value === null || Number.isNaN(value)) return null
-  return Math.round(value * 10 ** decimals)
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders })
@@ -91,7 +88,7 @@ Deno.serve(async (req) => {
 
     const { data: receipt, error: fetchErr } = await supabase
       .from("receipts")
-      .select("id, user_id, storage_paths")
+      .select("id, user_id, household_id, currency_code, storage_paths")
       .eq("id", receiptId)
       .single()
 
@@ -105,12 +102,11 @@ Deno.serve(async (req) => {
       .update({ status: "processing" })
       .eq("id", receiptId)
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("currency_decimals")
-      .eq("id", receipt.user_id)
-      .maybeSingle()
-    const decimals = profile?.currency_decimals ?? 3
+    const { data: ledger } = await supabase.from("households")
+      .select("currency_code, reporting_timezone").eq("id", receipt.household_id).single()
+    if (!ledger?.currency_code || receipt.currency_code !== ledger.currency_code)
+      throw new Error("Unverified receipt currency")
+    const decimals = ["BHD", "KWD", "OMR"].includes(ledger.currency_code) ? 3 : 2
 
     const storagePaths: string[] = receipt.storage_paths ?? []
     console.log("process-receipt paths", { receiptId, pathCount: storagePaths.length })
@@ -160,13 +156,19 @@ Deno.serve(async (req) => {
     const completion = await aiRes.json()
     const content = completion.choices?.[0]?.message?.content ?? "{}"
     const parsed = JSON.parse(content)
+    if (parsed.currency && parsed.currency.trim().toUpperCase() !== ledger.currency_code)
+      throw new Error("Receipt currency differs from household")
+    const purchased = parsed.purchased_at
+    const purchasedAt = !purchased ? null : /(?:Z|[+-]\d{2}:\d{2})$/.test(purchased)
+      ? Temporal.Instant.from(purchased).toString()
+      : Temporal.PlainDateTime.from(purchased).toZonedDateTime(ledger.reporting_timezone).toInstant().toString()
 
     const lineItems: LineItem[] = Array.isArray(parsed.line_items)
       ? parsed.line_items.map((li: Record<string, unknown>) => ({
           description: String(li.description ?? ""),
           quantity:
             typeof li.quantity === "number" ? li.quantity : undefined,
-          amount_minor: toMinor(Number(li.amount ?? 0), decimals) ?? 0,
+          amount_minor: toMinor(li.amount, decimals) ?? 0,
           envelope_id: null,
         }))
       : []
@@ -174,7 +176,7 @@ Deno.serve(async (req) => {
     const { data: envelopes } = await supabase
       .from("envelopes")
       .select("id, name")
-      .eq("user_id", receipt.user_id)
+      .eq("household_id", receipt.household_id)
       .is("archived_at", null)
 
     const categorized = await categorizeItems(
@@ -191,14 +193,14 @@ Deno.serve(async (req) => {
         envelopes ?? [],
       ))
 
-    await supabase
+    const { error: saveError } = await supabase
       .from("receipts")
       .update({
         status: "done",
         merchant: parsed.merchant ?? null,
         total_minor: toMinor(parsed.total ?? null, decimals),
         tax_minor: toMinor(parsed.tax ?? null, decimals),
-        purchased_at: parsed.purchased_at ?? null,
+        purchased_at: purchasedAt,
         line_items: categorized,
         suggested_envelope_id: suggestedEnvelopeId,
         raw_ai: parsed,
@@ -206,6 +208,7 @@ Deno.serve(async (req) => {
       })
       .eq("id", receiptId)
 
+    if (saveError) throw new Error(saveError.message)
     return new Response(JSON.stringify({ ok: true, receipt_id: receiptId }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     })

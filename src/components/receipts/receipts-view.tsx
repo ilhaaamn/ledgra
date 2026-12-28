@@ -1,3 +1,4 @@
+import { decimalsFor } from "@/lib/money"
 import { ReceiptCard } from "@/components/receipts/receipt-card"
 import { ReceiptUploader } from "@/components/receipts/receipt-uploader"
 import { ReceiptsRealtime } from "@/components/receipts/receipts-realtime"
@@ -5,7 +6,6 @@ import {
   getEnvelopes,
   getHouseholds,
   getPendingReceipts,
-  getProfile,
   getWallets,
   requireUser,
 } from "@/lib/queries"
@@ -16,10 +16,9 @@ export async function ReceiptsView({
   householdId?: string
 }) {
   const { user } = await requireUser()
-  const [profile, receipts, envelopes, wallets, households] =
+  const [receipts, envelopes, wallets, households] =
     await Promise.all([
-      getProfile(),
-      getPendingReceipts(),
+      getPendingReceipts(householdId),
       getEnvelopes(),
       getWallets(),
       getHouseholds(),
@@ -53,10 +52,11 @@ export async function ReceiptsView({
             <ReceiptCard
               key={r.id}
               receipt={r}
-              envelopes={envelopes}
-              wallets={wallets}
-              decimals={profile.currency_decimals}
-              currencyCode={profile.default_currency}
+              envelopes={envelopes.filter(e => e.household_id === r.household_id)}
+              wallets={wallets.filter(w => w.currency_code === r.currency_code)}
+              zone={households.find(h => h.id === r.household_id)?.reporting_timezone ?? "UTC"}
+              decimals={decimalsFor(r.currency_code!)}
+              currencyCode={r.currency_code!}
               householdId={r.household_id}
             />
           ))}
@@ -72,10 +72,11 @@ export async function ReceiptsView({
             <ReceiptCard
               key={r.id}
               receipt={r}
-              envelopes={envelopes}
-              wallets={wallets}
-              decimals={profile.currency_decimals}
-              currencyCode={profile.default_currency}
+              envelopes={envelopes.filter(e => e.household_id === r.household_id)}
+              wallets={wallets.filter(w => w.currency_code === r.currency_code)}
+              zone={households.find(h => h.id === r.household_id)?.reporting_timezone ?? "UTC"}
+              decimals={decimalsFor(r.currency_code!)}
+              currencyCode={r.currency_code!}
               householdId={r.household_id}
             />
           ))}

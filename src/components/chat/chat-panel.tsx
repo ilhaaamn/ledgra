@@ -1,6 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import { useParams } from "next/navigation"
+import { decimalsFor } from "@/lib/money"
 import { useChat } from "@ai-sdk/react"
 import { DefaultChatTransport } from "ai"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
@@ -18,7 +20,17 @@ interface ChatPanelProps {
   currencyCode: string
 }
 
-export function ChatPanel({ householdId, households, envelopes, wallets, decimals, currencyCode }: ChatPanelProps) {
+export function ChatPanel(props: ChatPanelProps) {
+  const { householdId } = useParams()
+  const active = props.households.find(h => h.id === householdId) ?? props.households[0]
+  if (!active?.currency_code) return null
+  return <HouseholdChat key={active.id} {...props} householdId={active.id}
+    households={[active]} envelopes={props.envelopes.filter(e => e.household_id === active.id)}
+    wallets={props.wallets.filter(w => w.currency_code === active.currency_code)}
+    decimals={decimalsFor(active.currency_code)} currencyCode={active.currency_code} />
+}
+
+function HouseholdChat({ householdId, households, envelopes, wallets, decimals, currencyCode }: ChatPanelProps) {
   const { messages, sendMessage, status, error, addToolResult } = useChat({
     transport: new DefaultChatTransport({
       body: { householdId },
@@ -59,7 +71,7 @@ export function ChatPanel({ householdId, households, envelopes, wallets, decimal
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="right" className="flex h-full w-full flex-col sm:max-w-md !w-full">
           <SheetHeader>
-            <SheetTitle>Aledgra AI</SheetTitle>
+            <SheetTitle>Aledgra AI · {households[0].name} ({currencyCode})</SheetTitle>
           </SheetHeader>
           <ChatMessages
             messages={messages}

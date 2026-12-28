@@ -1,8 +1,10 @@
+import { z } from "zod"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { execFileSync } from "node:child_process"
 import { createClient } from "@supabase/supabase-js"
 import ts from "typescript"
+import * as temporal from "@js-temporal/polyfill"
 
 const project = process.argv[2]
 assert.match(project, /^ledgra-financial-[a-f0-9-]{18}$/)
@@ -26,7 +28,7 @@ function loadLibrary(name, imports = {}) {
   return exports
 }
 
-const dates = loadLibrary("dates")
+const dates = loadLibrary("dates", { "@js-temporal/polyfill": temporal })
 async function result(query) {
   const { data, error } = await query
   assert.ifError(error)
@@ -51,19 +53,25 @@ async function signup(name) {
 
 const a = await signup("owner-a")
 const b = await signup("owner-b")
+// B's signup created a BHD household before the preference change. Recreate
+// the empty household to exercise capture of the new creator defaults.
+await result(b.db.from("profiles").update({
+  default_currency: "USD", currency_decimals: 2, timezone: "America/New_York",
+}).eq("id", b.user_id).select().single())
+await result(b.db.from("households").delete().eq("id", b.household_id))
+b.household_id = crypto.randomUUID()
+await result(b.db.from("households").insert({ id: b.household_id, created_by: b.user_id, name: "B" }))
+await result(b.db.from("household_members").insert({ household_id: b.household_id, user_id: b.user_id }))
 const shared = await signup("shared")
 const { db } = shared
-// Sign-up creates a personal household. Keep only A and B in this scenario.
 await result(db.from("households").delete().eq("id", shared.household_id))
 await result(db.from("household_members").insert([a, b].map(({ household_id }) =>
   ({ household_id, user_id: shared.user_id }))))
 assert.equal((await result(db.from("households").select())).length, 2)
 assert.equal((await result(db.from("household_members").select())).length, 4)
-await result(b.db.from("profiles").update({ default_currency: "USD", currency_decimals: 2 })
-  .eq("id", b.user_id).select().single())
 
 function insert(actor, table, fields) {
-  return result(actor.db.from(table).insert({ user_id: actor.user_id, ...fields }).select().single())
+  return result(actor.db.from(table).insert({ user_id: actor.user_id, currency_code: actor === a ? "BHD" : "USD", ...fields }).select().single())
 }
 for (const [actor, code, precision] of [[a, "BHD", 3], [b, "USD", 2]]) {
   const profile = await result(actor.db.from("profiles").select().eq("id", actor.user_id).single())
@@ -100,16 +108,63 @@ function post(actor, wallet, type, amount_minor, occurred_at) {
     envelope_id: actor === a && type === "expense" ? envelope.id : null,
   })
 }
-await post(a, walletA, "income", 25000, "2026-06-01T00:00:00Z")
-const expenseA = await post(a, walletA, "expense", 12345, "2026-06-30T23:59:59.999Z")
-await post(b, walletB, "income", 1000, "2026-06-01T00:00:00Z")
+await post(a, walletA, "income", 25000, "2026-06-01T00:00:00+03:00")
+const expenseA = await post(a, walletA, "expense", 12345, "2026-06-30T23:59:59.999+03:00")
+await post(b, walletB, "income", 1000, "2026-06-01T00:00:00-04:00")
 const expenseB = await post(b, walletB, "expense", 1234, "2026-06-15T12:00:00Z")
 await balances(112655, 4766)
-await post(a, walletA, "expense", 1000, "2026-07-01T00:00:00Z")
+await post(a, walletA, "expense", 1000, "2026-07-01T00:00:00+03:00")
 await balances(111655, 4766)
+
+// Members using different defaults must still agree on each ledger.
+await result(db.from("profiles").update({ default_currency: "USD", currency_decimals: 2, timezone: "UTC" })
+  .eq("id", shared.user_id).select().single())
+const policy = await shared.readers.requireLedger(a.household_id)
+assert.equal(policy.currency_code, "BHD")
+assert.equal(policy.reporting_timezone, "Asia/Bahrain")
+const { error: changedPolicy } = await a.db.from("households").update({ currency_code: "USD" }).eq("id", household_id)
+assert.ok(changedPolicy)
+const { error: changedZone } = await a.db.from("households")
+  .update({ reporting_timezone: "UTC" }).eq("id", household_id)
+assert.ok(changedZone)
+const { error: foreignReceipt } = await a.db.from("receipts")
+  .update({ raw_ai: { currency: "USD" } }).eq("household_id", household_id)
+assert.ok(foreignReceipt)
+
+const money = loadLibrary("money")
+const chat = loadLibrary("chat/tools", {
+  ai: { tool: config => config }, zod: { z },
+  "@/lib/dates": dates, "@/lib/money": money, "@/lib/queries": shared.readers,
+  "@/lib/supabase/server": { createClient: () => db },
+})
+const spending = chat.querySpendingTool(household_id, 3, "BHD", "Asia/Bahrain")
+const { summaries } = await spending.execute({
+  allHouseholds: true, dateRange: { from: "2026-06-01", to: "2026-06-30" },
+})
+assert.equal(summaries.length, 2)
+for (const [code, amount] of [["BHD", 12345], ["USD", 1234]]) {
+  assert.equal(summaries.find(row => row.currency === code)?.expense, money.formatMoney(amount, code))
+}
+for (const fields of [
+  { currency_code: "USD" }, { currency_code: null }, { wallet_id: walletB.id },
+  { amount_minor: 0 }, { amount_minor: "9007199254740992" },
+]) {
+  const { error } = await a.db.from("transactions").insert({
+    user_id: a.user_id, household_id, type: "expense", currency_code: "BHD", amount_minor: 1, ...fields,
+  })
+  assert.ok(error, JSON.stringify(fields))
+}
+const { error: linkError } = await db.from("household_wallets").insert({
+  household_id: b.household_id, wallet_id: walletA.id,
+})
+assert.ok(linkError)
+const trend = await shared.readers.getTrend(june, household_id)
+assert.equal(trend.at(-1).expense, 12345)
+assert.equal((await shared.readers.getTrend(july, household_id))[0].expense, 1000)
 
 async function totals(actor, range, income, expense) {
   const observed = await shared.readers.getMonthlyTotals(range, actor.household_id)
+  assert.deepEqual(observed, await actor.readers.getMonthlyTotals(range, actor.household_id))
   assert.deepEqual(observed, { income, expense, net: income - expense })
   if (actor === a) {
     const envelopes = await shared.readers.getEnvelopesWithSpend(range, household_id)
@@ -131,7 +186,7 @@ async function checkIsolation(owner, outsider, table, row, patch) {
 for (const [owner, outsider, expense] of [[a, b, expenseA], [b, a, expenseB]]) {
   await checkIsolation(owner, outsider, "transactions", expense, { amount_minor: 1 })
   const { error } = await outsider.db.from("transactions").insert({
-    household_id: owner.household_id, user_id: outsider.user_id, type: "expense", amount_minor: 1,
+    currency_code: owner === a ? "BHD" : "USD", household_id: owner.household_id, user_id: outsider.user_id, type: "expense", amount_minor: 1,
   })
   assert.equal(error?.code, "42501", "Expected a denied cross-household insert")
 }
@@ -140,7 +195,7 @@ for (const [table, fields] of [
   ["debts", { name: "Denied", kind: "personal" }],
   ["receipts", { status: "pending" }],
 ]) {
-  const { error } = await b.db.from(table).insert({ ...fields, household_id, user_id: b.user_id })
+  const { error } = await b.db.from(table).insert({ ...fields, currency_code: "BHD", household_id, user_id: b.user_id })
   assert.equal(error?.code, "42501", `Expected a denied ${table} insert`)
 }
 await checkIsolation(a, b, "envelopes", envelope, { name: "Changed" })

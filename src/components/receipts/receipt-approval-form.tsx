@@ -1,5 +1,6 @@
 "use client"
 
+import { localDay } from "@/lib/dates"
 import { useMemo, useState, useTransition } from "react"
 import { Plus, X } from "lucide-react"
 import { toast } from "sonner"
@@ -15,7 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { formatMoney, fromMinor, toMinor } from "@/lib/money"
+import { formatMoney, fromMinor, parseAmountToMinor } from "@/lib/money"
 import type {
   Envelope,
   Receipt,
@@ -28,6 +29,14 @@ const NO_WALLET = "none"
 
 type Split = { id: string; walletId: string; amount: string }
 type ItemCategory = { envelopeId: string }
+
+function previewMinor(input: string, decimals: number) {
+  try {
+    return parseAmountToMinor(input, decimals)
+  } catch {
+    return 0
+  }
+}
 
 let splitSeq = 0
 function newSplit(walletId = NO_WALLET, amount = ""): Split {
@@ -42,6 +51,7 @@ export function ReceiptApprovalForm({
   wallets,
   decimals,
   currencyCode,
+  zone,
 }: {
   householdId: string
   receipt: Receipt
@@ -49,14 +59,15 @@ export function ReceiptApprovalForm({
   wallets: Wallet[]
   decimals: number
   currencyCode: string
+  zone: string
 }) {
   const totalDecimal =
     receipt.total_minor != null
       ? fromMinor(receipt.total_minor, decimals).toFixed(decimals)
       : ""
   const purchasedDate = receipt.purchased_at
-    ? new Date(receipt.purchased_at).toISOString().slice(0, 10)
-    : new Date().toISOString().slice(0, 10)
+    ? localDay(zone, new Date(receipt.purchased_at))
+    : localDay(zone)
 
   const [pending, startTransition] = useTransition()
   const [merchant, setMerchant] = useState(receipt.merchant ?? "")
@@ -75,7 +86,7 @@ export function ReceiptApprovalForm({
   const step = (10 ** -decimals).toFixed(decimals)
 
   const totalMinor = useMemo(
-    () => (amount ? toMinor(Number(amount) || 0, decimals) : 0),
+    () => (amount ? previewMinor(amount, decimals) : 0),
     [amount, decimals],
   )
 
@@ -85,7 +96,7 @@ export function ReceiptApprovalForm({
       splits.reduce(
         (sum, s) =>
           s.walletId !== NO_WALLET
-            ? sum + toMinor(Number(s.amount) || 0, decimals)
+            ? sum + previewMinor(s.amount, decimals)
             : sum,
         0,
       ),
@@ -142,6 +153,7 @@ export function ReceiptApprovalForm({
     }
 
     const fd = new FormData()
+    fd.set("currency_code", currencyCode)
     fd.set("receipt_id", receipt.id)
     fd.set("merchant", merchant)
     fd.set("amount", amount)

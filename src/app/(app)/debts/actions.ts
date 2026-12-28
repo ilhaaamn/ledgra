@@ -1,9 +1,10 @@
 "use server"
 
+import { postingInstant } from "@/lib/dates"
 import { revalidatePath } from "next/cache"
 
-import { parseAmountToMinor } from "@/lib/money"
-import { getProfile, requireUser } from "@/lib/queries"
+import { decimalsFor, parseAmountToMinor } from "@/lib/money"
+import { requireLedger, requireUser } from "@/lib/queries"
 import type { Debt, DebtKind } from "@/lib/supabase/types"
 
 const ALLOWED_KINDS: DebtKind[] = ["installment", "flexi", "personal"]
@@ -87,7 +88,7 @@ function readForm(formData: FormData, decimals: number) {
 
   if (kind === "flexi") {
     const minPayMinor = parseAmountToMinor(
-      String(formData.get("minimumPayment") ?? "0"),
+      String(formData.get("minimumPayment") || "0"),
       decimals,
     )
 
@@ -102,12 +103,14 @@ function readForm(formData: FormData, decimals: number) {
 
 export async function createDebt(householdId: string, formData: FormData) {
   const { supabase, user } = await requireUser()
-  const profile = await getProfile()
-  const values = readForm(formData, profile.currency_decimals)
+  const ledger = await requireLedger(householdId)
+  if (formData.has("currency_code") && formData.get("currency_code") !== ledger.currency_code)
+    throw new Error("Incompatible currency")
+  const values = readForm(formData, decimalsFor(ledger.currency_code))
 
   const { error } = await supabase
     .from("debts")
-    .insert({ user_id: user.id, household_id: householdId, ...values })
+    .insert({ user_id: user.id, household_id: householdId, currency_code: ledger.currency_code, ...values })
   if (error) throw new Error(error.message)
 
   revalidatePath("/debts")
@@ -122,8 +125,10 @@ export async function updateDebt(
   formData: FormData,
 ) {
   const { supabase } = await requireUser()
-  const profile = await getProfile()
-  const values = readForm(formData, profile.currency_decimals)
+  const ledger = await requireLedger(householdId)
+  if (formData.has("currency_code") && formData.get("currency_code") !== ledger.currency_code)
+    throw new Error("Incompatible currency")
+  const values = readForm(formData, decimalsFor(ledger.currency_code))
 
   const { installments_paid: _skipped, ...updateValues } = values
 
@@ -131,6 +136,7 @@ export async function updateDebt(
     .from("debts")
     .update(updateValues)
     .eq("id", id)
+    .eq("household_id", householdId)
   if (error) throw new Error(error.message)
 
   revalidatePath("/debts")
@@ -145,8 +151,10 @@ export async function recordDebtPayment(
   formData: FormData,
 ) {
   const { supabase, user } = await requireUser()
-  const profile = await getProfile()
-  const decimals = profile.currency_decimals
+  const ledger = await requireLedger(householdId)
+  if (formData.has("currency_code") && formData.get("currency_code") !== ledger.currency_code)
+    throw new Error("Incompatible currency")
+  const decimals = decimalsFor(ledger.currency_code)
 
   const amount_minor = parseAmountToMinor(
     String(formData.get("amount") ?? "0"),
@@ -159,20 +167,19 @@ export async function recordDebtPayment(
   const wallet_id = walletRaw || null
 
   const occurredRaw = String(formData.get("occurred_at") ?? "").trim()
-  const occurred_at = occurredRaw
-    ? new Date(occurredRaw).toISOString()
-    : new Date().toISOString()
+  const occurred_at = postingInstant(occurredRaw, ledger.reporting_timezone)
 
   const { data: debt, error: debtError } = await supabase
     .from("debts")
     .select("*")
     .eq("id", debtId)
+    .eq("household_id", householdId)
     .single()
   if (debtError || !debt) throw new Error("Debt not found.")
 
   const { error: txnError } = await supabase.from("transactions").insert({
     user_id: user.id,
-    household_id: householdId,
+    household_id: householdId, currency_code: ledger.currency_code,
     type: "expense",
     amount_minor,
     merchant: debt.creditor || debt.name,
@@ -219,6 +226,7 @@ export async function archiveDebt(householdId: string, id: string) {
     .from("debts")
     .update({ archived_at: new Date().toISOString() })
     .eq("id", id)
+    .eq("household_id", householdId)
   if (error) throw new Error(error.message)
 
   revalidatePath("/debts")
@@ -231,6 +239,7 @@ export async function deleteDebt(householdId: string, id: string) {
   const { supabase } = await requireUser()
 
   const { error } = await supabase.from("debts").delete().eq("id", id)
+    .eq("household_id", householdId)
   if (error) throw new Error(error.message)
 
   revalidatePath("/debts")

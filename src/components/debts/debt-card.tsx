@@ -35,6 +35,7 @@ export function DebtCard({
   debt,
   code,
   decimals,
+  zone,
   householdId,
   envelopes,
   wallets,
@@ -42,6 +43,7 @@ export function DebtCard({
   debt: Debt
   code: string
   decimals: number
+  zone: string
   householdId: string
   envelopes: Envelope[]
   wallets: Wallet[]
@@ -175,6 +177,7 @@ export function DebtCard({
 
         {!isPaidOff ? (
           <RecordPaymentDialog
+            zone={zone}
             debt={debt}
             code={code}
             decimals={decimals}

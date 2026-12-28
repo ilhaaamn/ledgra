@@ -1,3 +1,4 @@
+import { localDay } from "@/lib/dates"
 import type { Envelope, Profile, Transaction, Wallet } from "@/lib/supabase/types"
 import { formatMoney } from "@/lib/money"
 
@@ -29,7 +30,7 @@ export function buildSystemPrompt({
     .map((t) => {
       const amount = formatMoney(t.amount_minor, default_currency, currency_decimals)
       const type = t.type === "income" ? "+" : "-"
-      return `- ${type}${amount} at ${t.merchant || "Unknown"} (${t.occurred_at.split("T")[0]})`
+      return `- ${type}${amount} at ${t.merchant || "Unknown"} (${localDay(profile.timezone, new Date(t.occurred_at))})`
     })
     .join("\n")
 
@@ -43,7 +44,7 @@ CAPABILITIES:
 
 USER CONTEXT:
 - Currency: ${default_currency} (${currency_decimals} decimals)
-- Timezone: ${profile.timezone}
+- Timezone: ${profile.timezone}. Today: ${localDay(profile.timezone)}
 
 AVAILABLE ENVELOPES (budget categories):
 ${envelopeList || "No envelopes configured"}
@@ -63,8 +64,9 @@ RULES:
 - If the user asks something unrelated to finance, politely redirect them
 
 IMPORTANT:
-- All amounts must be in minor units (multiply by 10^${currency_decimals})
-- For example, 5.500 ${default_currency} = 5500 minor units
+- Pass plain decimal major units to createTransaction. Never multiply or convert.
+- Reject ambiguous numbers and currencies different from ${default_currency}.
+- For all-household spending requests use allHouseholds and keep each labelled total separate. Never add currencies.
 - Always use the createTransaction tool to record transactions
 - Use querySpending to answer questions about spending patterns
 - Use getBudgetStatus to check envelope budgets`

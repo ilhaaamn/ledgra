@@ -19,14 +19,14 @@ import {
 } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
-import { parseDateRange, rangeLabel } from "@/lib/dates"
-import { formatMoney } from "@/lib/money"
+import { dateKey, parseDateRange, rangeLabel } from "@/lib/dates"
+import { decimalsFor, formatMoney, groupByCurrency } from "@/lib/money"
 import {
   getEnvelopes,
   getEnvelopesWithSpend,
   getHouseholds,
   getMonthlyTotals,
-  getProfile,
+  type Ledger,
   getRecentTransactions,
   getTrend,
   getWallets,
@@ -40,35 +40,15 @@ export default async function DashboardPage({
   searchParams: Promise<{ from?: string; to?: string; household?: string }>
 }) {
   const { from, to, household } = await searchParams
-  const range = parseDateRange(from, to)
   const { user } = await requireUser()
-  const householdId = household || undefined
-  const [profile, totals, envelopes, trend, recent, allEnvelopes, wallets, households] =
-    await Promise.all([
-      getProfile(),
-      getMonthlyTotals(range, householdId),
-      getEnvelopesWithSpend(range, householdId),
-      getTrend(range, householdId),
-      getRecentTransactions(6, range, householdId),
-      getEnvelopes(householdId),
-      getWallets(),
-      getHouseholds(),
-    ])
-
-  const defaultHouseholdId = households[0]?.id ?? ""
-
-  const code = profile.default_currency
-  const decimals = profile.currency_decimals
-  const fmt = (m: number) => formatMoney(m, code, decimals)
-
-  const breakdown = envelopes
-    .filter((e) => e.spent_minor > 0)
-    .map((e) => ({
-      name: e.name,
-      main_category: e.main_category,
-      amount_minor: e.spent_minor,
-    }))
-
+  const [households, allEnvelopes, wallets] = await Promise.all([
+    getHouseholds(), getEnvelopes(household), getWallets(),
+  ])
+  const selected = households.filter(h => !household || h.id === household)
+  const defaultHouseholdId = selected[0]?.id
+  const code = selected[0]?.currency_code ?? ""
+  const decimals = decimalsFor(code)
+  const range = parseDateRange(from, to, selected[0]?.reporting_timezone)
   return (
     <div className="mx-auto grid max-w-6xl gap-6">
       <RealtimeRefresh userId={user.id} />
@@ -78,12 +58,12 @@ export default async function DashboardPage({
           <h1 className="text-3xl font-extrabold tracking-tighter sm:text-4xl">
             Dashboard
           </h1>
-          <p className="text-muted-foreground text-sm">{rangeLabel(range)}</p>
+          <p className="text-muted-foreground text-sm">{from || to ? rangeLabel(range) : "Month to date in each household’s timezone"}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <HouseholdFilter households={households} selected={household ?? null} />
-          <DateRangePicker selected={range} />
-          <TransactionDialog
+          <DateRangePicker key={rangeLabel(range)} selected={{ from: dateKey(range.from), to: dateKey(range.to) }} zone={selected[0]?.reporting_timezone} />
+          {defaultHouseholdId && <TransactionDialog
             householdId={defaultHouseholdId}
             households={households}
             envelopes={allEnvelopes}
@@ -95,13 +75,64 @@ export default async function DashboardPage({
                 <Plus /> Add transaction
               </Button>
             }
-          />
+          />}
           <Button asChild className="hidden md:inline-flex">
             <Link href="/receipts">Scan a receipt</Link>
           </Button>
         </div>
       </div>
 
+      {groupByCurrency(selected).map(([currency, ledgers]) => (
+        <CurrencyReport key={currency} ledgers={ledgers} from={from} to={to} />
+      ))}
+    </div>
+  )
+}
+
+async function CurrencyReport({ ledgers, from, to }: {
+  ledgers: Ledger[]
+  from?: string
+  to?: string
+}) {
+  const code = ledgers[0].currency_code
+  const decimals = decimalsFor(code)
+  const fmt = (m: number) => formatMoney(m, code, decimals)
+  const reports = await Promise.all(ledgers.map(async h => {
+    const range = parseDateRange(from, to, h.reporting_timezone)
+    const [totals, envelopes, trend, recent] = await Promise.all([
+      getMonthlyTotals(range, h.id), getEnvelopesWithSpend(range, h.id),
+      getTrend(range, h.id), getRecentTransactions(6, range, h.id),
+    ])
+    return { totals, envelopes, trend, recent }
+  }))
+  const totals = { income: 0, expense: 0, net: 0 }
+  const points = new Map<string, { label: string; income: number; expense: number }>()
+  for (const report of reports) {
+    totals.income += report.totals.income
+    totals.expense += report.totals.expense
+    totals.net += report.totals.net
+    for (const point of report.trend) {
+      const sum = points.get(point.label) ?? { label: point.label, income: 0, expense: 0 }
+      sum.income += point.income
+      sum.expense += point.expense
+      points.set(point.label, sum)
+    }
+  }
+  const trend = [...points.values()]
+  const recent = reports.flatMap(r => r.recent)
+    .sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at)).slice(0, 6)
+  const envelopes = reports.flatMap(r => r.envelopes)
+  const breakdown = envelopes
+    .filter((e) => e.spent_minor > 0)
+    .map((e) => ({
+      name: e.name,
+      main_category: e.main_category,
+      amount_minor: e.spent_minor,
+    }))
+
+  return (
+    <div className="grid gap-4">
+      <h2 className="text-lg font-semibold">{code} · {ledgers.map(h => h.name).join(", ")}</h2>
       <BalanceSummary
         net={fmt(totals.net)}
         income={fmt(totals.income)}

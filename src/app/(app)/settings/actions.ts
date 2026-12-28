@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 
-import { decimalsFor } from "@/lib/money"
+import { CURRENCIES, decimalsFor } from "@/lib/money"
 import { requireUser } from "@/lib/queries"
 
 export async function updateProfile(formData: FormData) {
@@ -12,6 +12,13 @@ export async function updateProfile(formData: FormData) {
     String(formData.get("display_name") ?? "").trim() || null
   const defaultCurrency = String(formData.get("default_currency") ?? "BHD")
   const timezone = String(formData.get("timezone") ?? "UTC")
+
+  if (!Object.hasOwn(CURRENCIES, defaultCurrency)) return { error: "Unsupported currency" }
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: timezone })
+  } catch {
+    return { error: "Unknown timezone" }
+  }
 
   const { error } = await supabase
     .from("profiles")

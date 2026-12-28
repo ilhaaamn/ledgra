@@ -8,12 +8,11 @@ import {
   Card,
   CardContent,
 } from "@/components/ui/card"
-import { formatMoney } from "@/lib/money"
+import { decimalsFor, formatMoney, groupByCurrency } from "@/lib/money"
 import {
   getDebts,
   getEnvelopes,
   getHouseholds,
-  getProfile,
   getWallets,
 } from "@/lib/queries"
 import type { Debt, DebtKind } from "@/lib/supabase/types"
@@ -43,22 +42,22 @@ export default async function DebtsPage({
   const routeHouseholdId = routeParams?.householdId
   const selectedHouseholdId = routeHouseholdId ?? householdParam ?? undefined
 
-  const [debts, envelopes, walletsResult, profile, households] = await Promise.all([
+  const [debts, envelopes, walletsResult, households] = await Promise.all([
     getDebts(selectedHouseholdId),
     getEnvelopes(selectedHouseholdId),
     getWallets(),
-    getProfile(),
     getHouseholds(),
   ])
 
   const defaultHouseholdId = households[0]?.id ?? ""
   const effectiveHouseholdId = selectedHouseholdId ?? defaultHouseholdId
 
-  const code = profile.default_currency
-  const decimals = profile.currency_decimals
-  const ccWallets = walletsResult.filter((w) => w.kind === "credit_card")
+  const ledger = households.find(h => h.id === (selectedHouseholdId ?? defaultHouseholdId))
+  if (!ledger) return <p>Select a household with a verified currency.</p>
+  const code = ledger.currency_code
+  const decimals = decimalsFor(code)
+  const ccWallets = walletsResult.filter((w) => w.kind === "credit_card" && w.currency_code === code)
 
-  const totalRemainingMinor = totalRemaining(debts)
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">
@@ -123,7 +122,12 @@ export default async function DebtsPage({
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-8">
+        groupByCurrency(debts).map(([code, debts]) => {
+          const decimals = decimalsFor(code)
+          const totalRemainingMinor = totalRemaining(debts)
+          return (
+        <div key={code} className="space-y-8">
+          <h2 className="font-semibold">{code}</h2>
           {totalRemainingMinor > 0 ? (
             <Card>
               <CardContent className="flex items-center justify-between py-4">
@@ -159,13 +163,14 @@ export default async function DebtsPage({
                 <div className="grid gap-5 lg:grid-cols-2">
                   {group.map((debt) => (
                     <DebtCard
+                      zone={households.find(h => h.id === debt.household_id)?.reporting_timezone ?? "UTC"}
                       key={debt.id}
                       debt={debt}
                       code={code}
                       decimals={decimals}
-                      householdId={effectiveHouseholdId}
-                      envelopes={envelopes}
-                      wallets={walletsResult}
+                      householdId={debt.household_id}
+                      envelopes={envelopes.filter(e => e.household_id === debt.household_id)}
+                      wallets={walletsResult.filter(w => w.currency_code === code)}
                     />
                   ))}
                 </div>
@@ -173,6 +178,8 @@ export default async function DebtsPage({
             )
           })}
         </div>
+          )
+        })
       )}
     </div>
   )

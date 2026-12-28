@@ -1,7 +1,9 @@
 "use client"
 
 import { useRef, useState, useTransition } from "react"
-import { useForm } from "react-hook-form"
+import { localDay } from "@/lib/dates"
+import { decimalsFor } from "@/lib/money"
+import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Plus } from "lucide-react"
 import { z } from "zod"
@@ -59,20 +61,12 @@ const schema = z.object({
 
 type Values = z.infer<typeof schema>
 
-function todayInputValue() {
-  const d = new Date()
-  const m = String(d.getMonth() + 1).padStart(2, "0")
-  const day = String(d.getDate()).padStart(2, "0")
-  return `${d.getFullYear()}-${m}-${day}`
-}
-
 export function TransactionDialog({
   householdId,
   households,
   envelopes,
   wallets,
-  decimals,
-  currencyCode,
+  currencyCode: initialCode,
   trigger,
 }: {
   householdId: string
@@ -96,11 +90,14 @@ export function TransactionDialog({
       household_id: householdId,
       envelope_id: NONE_ENVELOPE,
       wallet_id: NONE_WALLET,
-      occurred_at: todayInputValue(),
+      occurred_at: localDay(households.find(h => h.id === householdId)?.reporting_timezone ?? "UTC"),
       note: "",
     },
   })
 
+  const selectedId = useWatch({ control: form.control, name: "household_id" })
+  const currencyCode = households.find(h => h.id === selectedId)?.currency_code ?? initialCode
+  const decimals = decimalsFor(currencyCode)
   const step = (10 ** -decimals).toFixed(decimals)
 
   function onSubmit(values: Values) {
@@ -108,6 +105,7 @@ export function TransactionDialog({
     saving.current = true
     startTransition(async () => {
       const fd = new FormData()
+      fd.set("currency_code", currencyCode)
       fd.set("type", values.type)
       fd.set("amount", values.amount)
       fd.set("merchant", values.merchant)
@@ -217,7 +215,14 @@ export function TransactionDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Household</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
+                  <Select onValueChange={id => {
+                    field.onChange(id)
+                    form.setValue("wallet_id", NONE_WALLET)
+                    form.setValue("envelope_id", NONE_ENVELOPE)
+                    if (!form.getFieldState("occurred_at").isDirty) {
+                      form.setValue("occurred_at", localDay(households.find(h => h.id === id)?.reporting_timezone ?? "UTC"))
+                    }
+                  }} value={field.value}>
                     <FormControl>
                       <SelectTrigger className="w-full">
                         <SelectValue />
@@ -253,7 +258,7 @@ export function TransactionDialog({
                         <SelectItem value={NONE_ENVELOPE}>
                           Uncategorized
                         </SelectItem>
-                        {envelopes.map((e) => (
+                        {envelopes.filter(e => e.household_id === selectedId).map((e) => (
                           <SelectItem key={e.id} value={e.id}>
                             {e.name}
                           </SelectItem>
@@ -293,7 +298,7 @@ export function TransactionDialog({
                     </FormControl>
                     <SelectContent>
                       <SelectItem value={NONE_WALLET}>No wallet</SelectItem>
-                      {wallets.map((w) => (
+                      {wallets.filter(w => w.currency_code === currencyCode).map((w) => (
                         <SelectItem key={w.id} value={w.id}>
                           {w.name}
                         </SelectItem>

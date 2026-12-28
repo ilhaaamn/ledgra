@@ -15,7 +15,7 @@ create table private.debt_payments (
   wallet_id uuid,
   occurred_at timestamptz not null,
   reversed_at timestamptz,
-  primary key (actor, request_id)
+  primary key (request_id)
 );
 alter table private.debt_payments enable row level security;
 revoke all on private.debt_payments from public, anon, authenticated;
@@ -145,11 +145,11 @@ begin
 
   insert into private.debt_payments(actor, request_id, debt_id, amount_minor, wallet_id, occurred_at)
     values (actor_id, p_request, d.id, p_amount, p_wallet, p_occurred_at)
-    on conflict (actor, request_id) do nothing returning * into payment;
+    on conflict (request_id) do nothing returning * into payment;
   if not found then
     select * into strict payment from private.debt_payments
-      where actor = actor_id and request_id = p_request;
-    if (payment.debt_id, payment.amount_minor, payment.wallet_id, payment.occurred_at)
+      where request_id = p_request;
+    if payment.actor <> actor_id or (payment.debt_id, payment.amount_minor, payment.wallet_id, payment.occurred_at)
        is distinct from (d.id, p_amount, p_wallet, p_occurred_at) then
       raise exception 'Request changed' using errcode = 'P1503';
     end if;

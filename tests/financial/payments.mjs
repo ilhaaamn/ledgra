@@ -108,6 +108,8 @@ export async function checkPayments({ a, b, shared, walletA, walletB, privateA, 
   const ids = await Promise.all([result(pay(q)), result(pay(q))])
   assert.equal(ids[0], ids[1])
   assert.equal((await pay({ ...q, p_amount: 1 })).error?.code, "P1503")
+  // A second household member retries the same lost response in a shared tab.
+  assert.equal((await pay(q, shared)).error?.code, "P1503")
   await denied(pay(q, b))
   await denied(reverse(race, ids[0], b))
   await denied(pay(request(race, 1000, privateA.id), shared))

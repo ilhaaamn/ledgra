@@ -1,3 +1,4 @@
+import { canUseWallet } from "@/lib/wallet-access"
 import { decimalsFor } from "@/lib/money"
 import { ReceiptCard } from "@/components/receipts/receipt-card"
 import { ReceiptUploader } from "@/components/receipts/receipt-uploader"
@@ -53,7 +54,7 @@ export async function ReceiptsView({
               key={r.id}
               receipt={r}
               envelopes={envelopes.filter(e => e.household_id === r.household_id)}
-              wallets={wallets.filter(w => w.currency_code === r.currency_code)}
+              wallets={wallets.filter(w => canUseWallet(w, r.household_id, r.currency_code))}
               zone={households.find(h => h.id === r.household_id)?.reporting_timezone ?? "UTC"}
               decimals={decimalsFor(r.currency_code!)}
               currencyCode={r.currency_code!}
@@ -73,7 +74,7 @@ export async function ReceiptsView({
               key={r.id}
               receipt={r}
               envelopes={envelopes.filter(e => e.household_id === r.household_id)}
-              wallets={wallets.filter(w => w.currency_code === r.currency_code)}
+              wallets={wallets.filter(w => canUseWallet(w, r.household_id, r.currency_code))}
               zone={households.find(h => h.id === r.household_id)?.reporting_timezone ?? "UTC"}
               decimals={decimalsFor(r.currency_code!)}
               currencyCode={r.currency_code!}

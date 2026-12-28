@@ -185,7 +185,7 @@ export async function recordDebtPayment(
     merchant: debt.creditor || debt.name,
     note: `Debt payment: ${debt.name}`,
     envelope_id: debt.envelope_id,
-    wallet_id: wallet_id ?? debt.wallet_id,
+    wallet_id: formData.has("wallet_id") ? wallet_id : debt.wallet_id,
     occurred_at,
     source: "manual",
     debt_id: debtId,

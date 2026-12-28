@@ -1,5 +1,6 @@
 "use client"
 
+import { canUseWallet } from "@/lib/wallet-access"
 import { useCallback, useEffect, useState } from "react"
 import { useParams } from "next/navigation"
 import { decimalsFor } from "@/lib/money"
@@ -26,7 +27,7 @@ export function ChatPanel(props: ChatPanelProps) {
   if (!active?.currency_code) return null
   return <HouseholdChat key={active.id} {...props} householdId={active.id}
     households={[active]} envelopes={props.envelopes.filter(e => e.household_id === active.id)}
-    wallets={props.wallets.filter(w => w.currency_code === active.currency_code)}
+    wallets={props.wallets.filter(w => canUseWallet(w, active.id, active.currency_code))}
     decimals={decimalsFor(active.currency_code)} currencyCode={active.currency_code} />
 }
 

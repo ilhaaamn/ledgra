@@ -8,7 +8,7 @@ import * as temporal from "@js-temporal/polyfill"
 
 const project = process.argv[2]
 assert.match(project, /^ledgra-financial-[a-f0-9-]{18}$/)
-const { API_URL, ANON_KEY } = JSON.parse(readFileSync(0, "utf8"))
+const { API_URL, ANON_KEY, SERVICE_ROLE_KEY } = JSON.parse(readFileSync(0, "utf8"))
 assert.equal(API_URL, "http://127.0.0.1:55321")
 assert.ok(ANON_KEY)
 const ports = execFileSync("docker", ["port", `supabase_kong_${project}`, "8000/tcp"], { encoding: "utf8" })
@@ -59,14 +59,33 @@ await result(b.db.from("profiles").update({
   default_currency: "USD", currency_decimals: 2, timezone: "America/New_York",
 }).eq("id", b.user_id).select().single())
 await result(b.db.from("households").delete().eq("id", b.household_id))
-b.household_id = crypto.randomUUID()
-await result(b.db.from("households").insert({ id: b.household_id, created_by: b.user_id, name: "B" }))
-await result(b.db.from("household_members").insert({ household_id: b.household_id, user_id: b.user_id }))
+// Only the real create and invite actions use the disposable admin client.
+// Every permission assertion below uses ordinary signed-in clients.
+function householdActions(actor) {
+  return loadLibrary("../app/(app)/households/actions", {
+    "next/cache": { revalidatePath() {} },
+    "next/navigation": {},
+    "@/lib/queries": { requireUser: () => ({ supabase: actor.db, user: { id: actor.user_id } }) },
+    "@/lib/supabase/server": {
+      createAdminClient: () => createClient(API_URL, SERVICE_ROLE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      }),
+    },
+  })
+}
+async function join(member, owner) {
+  const row = await result(owner.db.from("households").select("invite_code")
+    .eq("id", owner.household_id).single())
+  assert.deepEqual(await householdActions(member).joinHousehold(row.invite_code), { success: true })
+}
+const created = await householdActions(b).createHousehold("Household B")
+assert.ok(created.householdId, created.error)
+b.household_id = created.householdId
 const shared = await signup("shared")
 const { db } = shared
 await result(db.from("households").delete().eq("id", shared.household_id))
-await result(db.from("household_members").insert([a, b].map(({ household_id }) =>
-  ({ household_id, user_id: shared.user_id }))))
+await join(shared, a)
+await join(shared, b)
 assert.equal((await result(db.from("households").select())).length, 2)
 assert.equal((await result(db.from("household_members").select())).length, 4)
 
@@ -224,3 +243,102 @@ console.log(JSON.stringify({
   julyBHD: await totals(a, july, 0, 1000),
   julyUSD: await totals(b, july, 0, 0),
 }))
+
+// Hold currency constant so the ledger unit guard cannot mask authorization failures.
+const c = await signup("owner-c")
+await join(shared, c)
+const inC = (table, fields) => insert(c, table, {
+  household_id: c.household_id, currency_code: "BHD", ...fields,
+})
+const foreignEnvelope = await inC("envelopes", { name: "Other" })
+const foreignDebt = await inC("debts", {
+  name: "Other", kind: "personal", total_amount_minor: 100, remaining_minor: 100,
+})
+const receiptC = await inC("receipts", { status: "pending" })
+const privateA = await insert(a, "wallets", { name: "Private A", balance_minor: 500 })
+const own = await insert(shared, "wallets", { name: "Mine", currency_code: "BHD" })
+const elsewhere = await insert(c, "wallets", { name: "C only", currency_code: "BHD" })
+await result(c.db.from("household_wallets").insert({
+  household_id: c.household_id, wallet_id: elsewhere.id,
+}))
+const { canUseWallet } = loadLibrary("wallet-access")
+const eligible = async id => (await shared.readers.getWallets())
+  .filter(w => canUseWallet(w, id, "BHD")).map(w => w.id).sort()
+assert.deepEqual(await eligible(household_id), [own.id, walletA.id].sort())
+assert.deepEqual(await eligible(c.household_id), [own.id, elsewhere.id].sort())
+const valid = {
+  user_id: shared.user_id, household_id, currency_code: "BHD", type: "expense",
+  amount_minor: 12345, wallet_id: walletA.id, envelope_id: envelope.id,
+}
+const write = fields => db.from("transactions").insert({ ...valid, ...fields }).select().single()
+const posted = await result(write({}))
+for (const wallet_id of [own.id, null]) await result(write({ wallet_id }))
+const activity = await shared.readers.getRecentTransactions(50, undefined, household_id)
+assert.equal(activity.filter(t => t.id === posted.id && t.user_id === shared.user_id).length, 1)
+async function snapshot() {
+  return Promise.all([
+    result(a.db.from("transactions").select().order("id")),
+    result(a.db.from("debts").select().order("id")),
+    result(a.db.from("receipts").select().order("id")),
+    a.readers.getWalletsWithBalance(),
+  ])
+}
+await result(write({ debt_id: debt.id, receipt_id: receipt.id, wallet_id: null }))
+const privateDebt = await insert(a, "debts", {
+  household_id, name: "Private card", kind: "personal", wallet_id: privateA.id,
+  total_amount_minor: 100, remaining_minor: 100,
+})
+const before = await snapshot()
+await denied(write({ wallet_id: null, debt_id: privateDebt.id }))
+await denied(db.from("debts").update({ wallet_id: null }).eq("id", privateDebt.id))
+await denied(db.from("debts").delete().eq("id", privateDebt.id))
+assert.equal(before[3].find(w => w.id === walletA.id).available_minor, 111655 - 12345)
+assert.equal(before[3].find(w => w.id === privateA.id).available_minor, 500)
+async function denied(query) {
+  const { error } = await query
+  assert.equal(error?.code, "42501", error?.message ?? "Expected permission denial")
+}
+const invalid = [
+  { user_id: a.user_id }, { envelope_id: foreignEnvelope.id },
+  { debt_id: foreignDebt.id }, { receipt_id: receiptC.id },
+  { wallet_id: privateA.id }, { wallet_id: elsewhere.id },
+]
+for (const fields of invalid) {
+  await denied(write(fields))
+  await denied(db.from("transactions").update(fields).eq("id", posted.id))
+}
+await denied(db.from("debts").update({ wallet_id: elsewhere.id }).eq("id", debt.id))
+await denied(db.from("receipts").update({ line_items: [{ envelope_id: foreignEnvelope.id }] }).eq("id", receipt.id))
+await denied(db.from("receipts").update({ suggested_envelope_id: foreignEnvelope.id }).eq("id", receipt.id))
+await denied(db.from("household_wallets").insert({ household_id, wallet_id: privateA.id }))
+assert.deepEqual(await result(db.from("household_wallets").delete()
+  .eq("wallet_id", walletA.id).select()), [])
+assert.deepEqual(await snapshot(), before)
+await result(a.db.from("household_wallets").delete().eq("wallet_id", walletA.id).select().single())
+await denied(write({}))
+assert.deepEqual(await eligible(household_id), [own.id])
+await denied(db.from("transactions").update({ wallet_id: null }).eq("id", posted.id))
+await denied(db.from("transactions").delete().eq("id", posted.id))
+await result(a.db.from("household_wallets").insert({ household_id, wallet_id: walletA.id }))
+await result(db.from("household_wallets").insert({ household_id, wallet_id: own.id }))
+assert.deepEqual(await householdActions(shared).leaveHousehold(household_id), { success: true })
+for (const fields of [{}, { wallet_id: own.id }, ...invalid]) await denied(write(fields))
+await denied(db.from("household_members").insert({ household_id, user_id: shared.user_id }))
+assert.deepEqual(await result(db.from("transactions").select().eq("household_id", household_id)), [])
+assert.deepEqual(await result(a.db.from("wallets").select().eq("id", own.id)), [])
+assert.deepEqual(await snapshot(), before)
+await join(shared, a)
+assert.deepEqual(await result(a.db.from("wallets").select().eq("id", own.id)), [])
+await result(write({}))
+assert.ok((await householdActions(shared).joinHousehold("invalid-code")).error)
+const temporary = await householdActions(a).createHousehold("Disposable control")
+assert.ok(temporary.householdId)
+const tempWallet = await insert(a, "wallets", { name: "Temporary" })
+const tempTxn = await insert(a, "transactions", {
+  household_id: temporary.householdId, wallet_id: tempWallet.id, amount_minor: 1,
+})
+await result(a.db.from("wallets").delete().eq("id", tempWallet.id).select().single())
+assert.equal((await result(a.db.from("transactions").select("wallet_id").eq("id", tempTxn.id).single())).wallet_id, null)
+assert.deepEqual(await householdActions(a).deleteHousehold(temporary.householdId), { success: true })
+assert.deepEqual(await result(a.db.from("transactions").select().eq("id", tempTxn.id)), [])
+console.log("Household permissions passed")

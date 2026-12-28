@@ -46,8 +46,7 @@ export default async function HouseholdSettingsPage({
         <HouseholdWallets
           householdId={householdId}
           linkedWallets={linkedWallets}
-          allWallets={allWallets}
-          isCreator={isCreator}
+          allWallets={allWallets.filter(w => w.currency_code === household.currency_code)}
         />
 
         <HouseholdDangerZone

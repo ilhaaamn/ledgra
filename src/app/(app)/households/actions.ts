@@ -93,28 +93,18 @@ export async function deleteHousehold(
   if (household.created_by !== user.id)
     return { error: "Only the creator can delete this household." }
 
-  const { error: walletError } = await supabase
-    .from("household_wallets")
-    .delete()
-    .eq("household_id", householdId)
-
-  if (walletError) return { error: walletError.message }
-
-  const { error: memberError } = await supabase
-    .from("household_members")
-    .delete()
-    .eq("household_id", householdId)
-
-  if (memberError) return { error: memberError.message }
-
+  // Delete the parent while creator membership still exists. Foreign keys
+  // remove links and memberships together with the authorized household.
   const { error: deleteError } = await supabase
     .from("households")
     .delete()
     .eq("id", householdId)
+    .select("id").single()
 
   if (deleteError) return { error: deleteError.message }
 
   revalidatePath("/households")
+  revalidatePath("/", "layout")
   return { success: true }
 }
 
@@ -149,6 +139,7 @@ export async function joinHousehold(
   if (memberError) return { error: memberError.message }
 
   revalidatePath("/households")
+  revalidatePath("/", "layout")
   return { success: true }
 }
 
@@ -181,6 +172,7 @@ export async function leaveHousehold(
   if (leaveError) return { error: leaveError.message }
 
   revalidatePath("/households")
+  revalidatePath("/", "layout")
   return { success: true }
 }
 
@@ -215,6 +207,7 @@ export async function linkWallet(
   if (linkError) return { error: linkError.message }
 
   revalidatePath("/households")
+  revalidatePath("/", "layout")
   return { success: true }
 }
 
@@ -238,9 +231,11 @@ export async function unlinkWallet(
     .delete()
     .eq("household_id", householdId)
     .eq("wallet_id", walletId)
+    .select("wallet_id").single()
 
-  if (unlinkError) return { error: unlinkError.message }
+  if (unlinkError) return { error: "Only the wallet owner can remove this link." }
 
   revalidatePath("/households")
+  revalidatePath("/", "layout")
   return { success: true }
 }

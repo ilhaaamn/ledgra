@@ -5,7 +5,8 @@ import { z } from "zod"
 
 import { decimalsFor, parseAmountToMinor } from "@/lib/money"
 import { postingInstant } from "@/lib/dates"
-import { getHousehold, getReceiptById, requireUser } from "@/lib/queries"
+import { canUseWallet } from "@/lib/wallet-access"
+import { getHousehold, getReceiptById, getWallets, requireUser } from "@/lib/queries"
 import type { Debt, Receipt } from "@/lib/supabase/types"
 
 const optionalId = z.union([z.uuid(), z.literal("")]).optional()
@@ -77,33 +78,40 @@ export async function deleteTransaction(id: string) {
 
   const { data: txn } = await supabase
     .from("transactions")
-    .select("household_id, debt_id, amount_minor, type")
+    .select("household_id, debt_id, amount_minor, type, wallet_id, currency_code")
     .eq("id", id)
     .single()
 
-  if (txn?.debt_id && txn.type === "expense") {
+  if (!txn) throw new Error("Transaction unavailable.")
+  if (txn.wallet_id && !(await getWallets()).some(w =>
+    w.id === txn.wallet_id && canUseWallet(w, txn.household_id, txn.currency_code)
+  )) throw new Error("Wallet unavailable.")
+
+  if (txn.debt_id && txn.type === "expense") {
     const { data: debt } = await supabase
       .from("debts")
       .select("remaining_minor, total_amount_minor, kind, installments_paid")
       .eq("id", txn.debt_id)
+      .eq("household_id", txn.household_id)
       .single()
 
-    if (debt) {
-      const restoredRemaining = Math.min(
-        debt.total_amount_minor,
-        debt.remaining_minor + txn.amount_minor,
-      )
-      const updates: Partial<
-        Pick<Debt, "remaining_minor" | "installments_paid">
-      > = { remaining_minor: restoredRemaining }
-      if (debt.kind === "installment" && debt.installments_paid > 0) {
-        updates.installments_paid = debt.installments_paid - 1
-      }
-      await supabase.from("debts").update(updates).eq("id", txn.debt_id)
+    if (!debt) throw new Error("Debt unavailable.")
+    const restoredRemaining = Math.min(
+      debt.total_amount_minor,
+      debt.remaining_minor + txn.amount_minor,
+    )
+    const updates: Partial<
+      Pick<Debt, "remaining_minor" | "installments_paid">
+    > = { remaining_minor: restoredRemaining }
+    if (debt.kind === "installment" && debt.installments_paid > 0) {
+      updates.installments_paid = debt.installments_paid - 1
     }
+    const { error } = await supabase.from("debts").update(updates)
+      .eq("id", txn.debt_id).eq("household_id", txn.household_id).select("id").single()
+    if (error) throw new Error("Unable to update that debt.")
   }
 
-  const { error } = await supabase.from("transactions").delete().eq("id", id)
+  const { error } = await supabase.from("transactions").delete().eq("id", id).select("id").single()
   if (error) throw new Error(error.message)
 
   revalidatePath("/transactions")

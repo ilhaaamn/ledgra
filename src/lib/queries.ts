@@ -228,13 +228,18 @@ export async function getEnvelopesWithSpend(
 }
 
 export async function getAllWallets(): Promise<Wallet[]> {
-  const { supabase } = await requireUser()
-  const { data } = await supabase
-    .from("wallets")
-    .select("*")
-    .is("archived_at", null)
-    .order("created_at", { ascending: true })
-  return (data ?? []) as Wallet[]
+  const { supabase, user } = await requireUser()
+  const [{ data }, { data: links }] = await Promise.all([
+    supabase.from("wallets").select("*").is("archived_at", null)
+      .order("created_at", { ascending: true }),
+    supabase.from("household_wallets").select("household_id, wallet_id"),
+  ])
+  return (data ?? []).map(wallet => ({
+    ...wallet,
+    ownedByViewer: wallet.user_id === user.id,
+    sharedHouseholdIds: (links ?? []).filter(link => link.wallet_id === wallet.id)
+      .map(link => link.household_id),
+  }))
 }
 
 export async function getWallets() {

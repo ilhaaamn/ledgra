@@ -32,18 +32,16 @@ export function HouseholdWallets({
   householdId,
   linkedWallets,
   allWallets,
-  isCreator,
 }: {
   householdId: string
   linkedWallets: HouseholdWallet[]
   allWallets: Wallet[]
-  isCreator: boolean
 }) {
   const [unlinkPending, startUnlinkTransition] = useTransition()
   const [linkPending, startLinkTransition] = useTransition()
 
   const linkedIds = new Set(linkedWallets.map((w) => w.wallet_id))
-  const availableWallets = allWallets.filter((w) => !linkedIds.has(w.id))
+  const availableWallets = allWallets.filter((w) => w.ownedByViewer && !linkedIds.has(w.id))
 
   function handleUnlink(walletId: string) {
     startUnlinkTransition(async () => {
@@ -93,7 +91,7 @@ export function HouseholdWallets({
                       </Badge>
                     )}
                   </div>
-                  <Button
+                  {wallet?.ownedByViewer && <Button
                     variant="destructive"
                     size="xs"
                     onClick={() => handleUnlink(lw.wallet_id)}
@@ -101,7 +99,7 @@ export function HouseholdWallets({
                   >
                     <Unlink2 className="size-3" />
                     Unlink
-                  </Button>
+                  </Button>}
                 </li>
               )
             })}

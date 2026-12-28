@@ -83,7 +83,7 @@ export function RecordPaymentDialog({
     resolver: zodResolver(schema),
     defaultValues: {
       amount: defaultAmount,
-      walletId: debt.wallet_id ?? NONE_ID,
+      walletId: wallets.find(w => w.id === debt.wallet_id)?.id ?? NONE_ID,
       occurredAt: localDay(zone),
     },
   })
@@ -92,7 +92,7 @@ export function RecordPaymentDialog({
     if (next) {
       form.reset({
         amount: defaultAmountFor(debt, decimals),
-        walletId: debt.wallet_id ?? NONE_ID,
+        walletId: wallets.find(w => w.id === debt.wallet_id)?.id ?? NONE_ID,
         occurredAt: localDay(zone),
       })
     }

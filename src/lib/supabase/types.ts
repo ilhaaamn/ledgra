@@ -71,6 +71,9 @@ export type Envelope = {
 }
 
 export type Wallet = {
+  // Populated by getAllWallets for the current session only.
+  ownedByViewer?: boolean
+  sharedHouseholdIds?: string[]
   currency_code: string | null
   id: string
   user_id: string

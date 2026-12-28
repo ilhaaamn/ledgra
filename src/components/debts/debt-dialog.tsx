@@ -1,5 +1,6 @@
 "use client"
 
+import { canUseWallet } from "@/lib/wallet-access"
 import { useState, useTransition } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -165,9 +166,21 @@ export function DebtDialog({
   const [open, setOpen] = useState(false)
   const [pending, startTransition] = useTransition()
 
+  const debtEnvelopes = envelopes.filter(
+    (e) => e.household_id === householdId && e.main_category === "debt",
+  )
+  const ccWallets = wallets.filter((w) => w.kind === "credit_card" && canUseWallet(w, householdId, currencyCode))
+
+  function initialValues(source?: Partial<Debt>) {
+    const values = defaultsFor(source, decimals)
+    if (!ccWallets.some(w => w.id === values.walletId)) values.walletId = NONE_ID
+    if (!debtEnvelopes.some(e => e.id === values.envelopeId)) values.envelopeId = NONE_ID
+    return values
+  }
+
   const form = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: defaultsFor(mode === "edit" ? debt : prefill, decimals),
+    defaultValues: initialValues(mode === "edit" ? debt : prefill),
   })
 
   const kind = useWatch({ control: form.control, name: "kind" })
@@ -178,9 +191,9 @@ export function DebtDialog({
 
   function handleOpenChange(next: boolean) {
     if (next && mode === "edit" && debt) {
-      form.reset(defaultsFor(debt, decimals))
+      form.reset(initialValues(debt))
     } else if (next && mode === "create" && prefill) {
-      form.reset(defaultsFor(prefill, decimals))
+      form.reset(initialValues(prefill))
     }
     setOpen(next)
   }
@@ -207,7 +220,7 @@ export function DebtDialog({
         if (mode === "create") {
           await createDebt(householdId, fd)
           toast.success("Debt created")
-          form.reset(defaultsFor(prefill, decimals))
+          form.reset(initialValues(prefill))
         } else if (debt) {
           await updateDebt(householdId, debt.id, fd)
           toast.success("Debt updated")
@@ -218,11 +231,6 @@ export function DebtDialog({
       }
     })
   }
-
-  const debtEnvelopes = envelopes.filter(
-    (e) => e.main_category === "debt",
-  )
-  const ccWallets = wallets.filter((w) => w.kind === "credit_card")
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -297,7 +305,7 @@ export function DebtDialog({
               />
             </div>
 
-                        {ccWallets.length > 0 ? (
+            {ccWallets.length > 0 ? (
               <FormField
                 control={form.control}
                 name="walletId"

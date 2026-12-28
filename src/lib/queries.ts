@@ -531,7 +531,16 @@ export async function getDebts(householdId?: string): Promise<Debt[]> {
   }
 
   const { data } = await query
-  return (data ?? []) as Debt[]
+  const debts = (data ?? []) as Debt[]
+  const existing = debts.filter(d => d.payment_base_minor == null)
+  if (!existing.length) return debts.map(d => ({ ...d, has_payments: true }))
+  const { data: links, error } = await supabase.from("transactions")
+    .select("debt_id").in("debt_id", existing.map(d => d.id))
+  if (error) throw new Error("Could not verify payment history.")
+  const ids = new Set(links.map(t => t.debt_id))
+  return debts.map(d => ({
+    ...d, has_payments: d.payment_base_minor != null || ids.has(d.id),
+  }))
 }
 
 export async function getDebtById(id: string): Promise<Debt | null> {

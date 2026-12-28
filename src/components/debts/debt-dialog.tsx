@@ -163,6 +163,7 @@ export function DebtDialog({
   householdId: string
   trigger: React.ReactNode
 }) {
+  const locked = Boolean(debt?.has_payments)
   const [open, setOpen] = useState(false)
   const [pending, startTransition] = useTransition()
 
@@ -247,6 +248,7 @@ export function DebtDialog({
           <DialogDescription>
             Track an installment plan, flexi payment, or personal debt in{" "}
             {currencyCode}.
+            {locked && " Payment history locks the balance and plan. Reverse payments in Activity to correct them."}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -276,7 +278,7 @@ export function DebtDialog({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Type</FormLabel>
-                    <Select
+                    <Select disabled={locked}
                       onValueChange={(v) => {
                         field.onChange(v)
                         // Reset conditional fields when kind changes
@@ -381,7 +383,7 @@ export function DebtDialog({
                   <FormItem>
                     <FormLabel>Total amount ({currencyCode})</FormLabel>
                     <FormControl>
-                      <Input
+                      <Input readOnly={locked}
                         type="number"
                         inputMode="decimal"
                         step={step}
@@ -402,7 +404,7 @@ export function DebtDialog({
                   <FormItem>
                     <FormLabel>Remaining ({currencyCode})</FormLabel>
                     <FormControl>
-                      <Input
+                      <Input readOnly={locked}
                         type="number"
                         inputMode="decimal"
                         step={step}
@@ -472,7 +474,7 @@ export function DebtDialog({
                     <FormItem>
                       <FormLabel>Installment count</FormLabel>
                       <FormControl>
-                        <Input
+                        <Input readOnly={locked}
                           type="number"
                           inputMode="numeric"
                           min="1"
@@ -492,7 +494,7 @@ export function DebtDialog({
                     <FormItem>
                       <FormLabel>Per installment ({currencyCode})</FormLabel>
                       <FormControl>
-                        <Input
+                        <Input readOnly={locked}
                           type="number"
                           inputMode="decimal"
                           step={step}

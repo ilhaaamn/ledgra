@@ -283,7 +283,8 @@ async function snapshot() {
     a.readers.getWalletsWithBalance(),
   ])
 }
-await result(write({ debt_id: debt.id, receipt_id: receipt.id, wallet_id: null }))
+await result(write({ receipt_id: receipt.id, wallet_id: null }))
+await denied(write({ debt_id: debt.id, wallet_id: null }))
 const privateDebt = await insert(a, "debts", {
   household_id, name: "Private card", kind: "personal", wallet_id: privateA.id,
   total_amount_minor: 100, remaining_minor: 100,
@@ -349,3 +350,7 @@ assert.equal((await result(a.db.from("transactions").select("wallet_id").eq("id"
 assert.deepEqual(await householdActions(a).deleteHousehold(temporary.householdId), { success: true })
 assert.deepEqual(await result(a.db.from("transactions").select().eq("id", tempTxn.id)), [])
 console.log("Household permissions passed")
+
+const { checkPayments } = await import("./payments.mjs")
+await checkPayments({ a, b, shared, walletA, walletB, privateA, privateDebt,
+  result, denied, insert, loadLibrary, dates, money, project, z })

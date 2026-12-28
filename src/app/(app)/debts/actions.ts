@@ -42,6 +42,7 @@ function readForm(formData: FormData, decimals: number) {
   if (name.length < 2) throw new Error("Name must be at least 2 characters.")
   if (total_amount_minor <= 0)
     throw new Error("Total amount must be greater than zero.")
+  if (remaining_minor > total_amount_minor) throw new Error("Balance exceeds the debt total.")
   if (remaining_minor < 0)
     throw new Error("Remaining amount cannot be negative.")
   if (creditor.length < 1) throw new Error("Creditor is required.")
@@ -151,67 +152,47 @@ export async function recordDebtPayment(
   debtId: string,
   formData: FormData,
 ) {
-  const { supabase, user } = await requireUser()
+  const { supabase } = await requireUser()
   const ledger = await requireLedger(householdId)
-  if (formData.has("currency_code") && formData.get("currency_code") !== ledger.currency_code)
-    throw new Error("Incompatible currency")
-  const decimals = decimalsFor(ledger.currency_code)
-
-  const amount_minor = parseAmountToMinor(
-    String(formData.get("amount") ?? "0"),
-    decimals,
-  )
-  if (amount_minor <= 0)
-    throw new Error("Payment amount must be greater than zero.")
-
-  const walletRaw = String(formData.get("wallet_id") ?? "").trim()
-  const wallet_id = walletRaw || null
-
-  const occurredRaw = String(formData.get("occurred_at") ?? "").trim()
-  const occurred_at = postingInstant(occurredRaw, ledger.reporting_timezone)
-
-  const { data: debt, error: debtError } = await supabase
-    .from("debts")
-    .select("*")
-    .eq("id", debtId)
-    .eq("household_id", householdId)
-    .single()
-  if (debtError || !debt) throw new Error("Debt not found.")
-
-  const { error: txnError } = await supabase.from("transactions").insert({
-    user_id: user.id,
-    household_id: householdId, currency_code: ledger.currency_code,
-    type: "expense",
-    amount_minor,
-    merchant: debt.creditor || debt.name,
-    note: `Debt payment: ${debt.name}`,
-    envelope_id: debt.envelope_id,
-    wallet_id: formData.has("wallet_id") ? wallet_id : debt.wallet_id,
-    occurred_at,
-    source: "manual",
-    debt_id: debtId,
-  })
-  if (txnError) throw new Error(txnError.message)
-
-  const newRemaining = Math.max(0, debt.remaining_minor - amount_minor)
-  const updates: Partial<
-    Pick<Debt, "remaining_minor" | "installments_paid">
-  > = { remaining_minor: newRemaining }
-
-  if (debt.kind === "installment") {
-    updates.installments_paid = Math.min(
-      debt.installment_count ?? 0,
-      debt.installments_paid + 1,
-    )
+  const request = String(formData.get("request_id") ?? "")
+  const date = String(formData.get("occurred_at") ?? "")
+  if (!request || !date || formData.get("currency_code") !== ledger.currency_code) {
+    return { ok: false, error: "Refresh the debt and check the date and currency." } as const
   }
 
-  const { error: updateError } = await supabase
-    .from("debts")
-    .update(updates)
-    .eq("id", debtId)
-    .eq("household_id", householdId)
-    .select("id").single()
-  if (updateError) throw new Error(updateError.message)
+  let amount: number
+  let instant: string
+  try {
+    amount = parseAmountToMinor(String(formData.get("amount") ?? ""), decimalsFor(ledger.currency_code))
+    if (amount <= 0) throw new Error()
+    instant = postingInstant(date, ledger.reporting_timezone)
+  } catch {
+    return { ok: false, error: "Check the payment date, amount and decimal places." } as const
+  }
+
+  const { data, error, status } = await supabase.rpc("record_debt_payment", {
+    p_household: householdId,
+    p_debt: debtId,
+    p_request: request,
+    p_amount: amount,
+    p_currency: ledger.currency_code,
+    p_wallet: String(formData.get("wallet_id") ?? "").trim() || null,
+    p_occurred_at: instant,
+  })
+  if (error || !data) {
+    const unknown = !status || status === 408 || status >= 500
+    const messages: Record<string, string> = {
+      P1501: "Check the remaining balance. Payments cannot exceed it.",
+      P1502: "Review this debt’s installment history before paying.",
+      P1503: "This request already recorded a different payment. Check Activity.",
+      P1504: "This payment was already reversed. Check Activity.",
+    }
+    return {
+      ok: false, unknown,
+      error: unknown ? "Payment unconfirmed. Check Activity before retrying."
+        : messages[error?.code ?? ""] ?? "Payment rejected. Check the debt and wallet access.",
+    } as const
+  }
 
   revalidatePath("/debts")
   revalidatePath(`/${householdId}/debts`)
@@ -220,6 +201,7 @@ export async function recordDebtPayment(
   revalidatePath("/transactions")
   revalidatePath(`/${householdId}/transactions`)
   revalidatePath("/wallets")
+  return { ok: true, id: data } as const
 }
 
 export async function archiveDebt(householdId: string, id: string) {

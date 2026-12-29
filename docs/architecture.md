@@ -18,7 +18,7 @@ Activity orders dated entries by `occurred_at` descending and excludes rows with
 ## Which write succeeded?
 
 - Manual entry and confirmed chat use [one transaction insert](../src/app/%28app%29/transactions/actions.ts). Chat can fail to acknowledge a successful save.
-- Receipt images live in Storage. The [processor](../supabase/functions/process-receipt/index.ts) writes extraction results to the receipt. [Approval](../src/app/%28app%29/receipts/actions.ts) inserts expenses and then updates the receipt separately. Check both records after an interruption.
+- Receipt images live in Storage. The [processor](../supabase/functions/process-receipt/index.ts) writes extraction results to the receipt. [Approval](../src/app/%28app%29/receipts/actions.ts) uses [one database transaction](receipt-approval.md) for the expenses, approval record and receipt status.
 - Debt actions call [database functions](../supabase/migrations/20261229000000_atomic_debt_payments.sql) that change the expense, payment history and remaining balance together. A request ID protects a matching payment retry.
 
 Path revalidation asks pages to refresh. To verify the outcome, follow the [four walkthroughs](workflows.md) to the persisted data each page reads.

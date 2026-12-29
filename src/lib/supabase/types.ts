@@ -197,6 +197,18 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      approve_receipt: {
+        Args: {
+          p_household: string
+          p_receipt: string
+          p_currency: string
+          p_total: number
+          p_merchant: string | null
+          p_occurred_at: string
+          p_rows: Array<{ wallet_id: string | null; envelope_id: string | null; amount_minor: number }>
+        }
+        Returns: string[]
+      }
       record_debt_payment: {
         Args: {
           p_household: string

@@ -179,10 +179,11 @@ export function ReceiptApprovalForm({
 
     startTransition(async () => {
       try {
-        await approveReceipt(householdId, fd)
+        const { error } = await approveReceipt(householdId, fd)
+        if (error) return void toast.error(error)
         toast.success("Receipt approved")
       } catch {
-        toast.error("Could not approve receipt")
+        toast.error("Approval unconfirmed. Check Receipts and Activity before retrying.")
       }
     })
   }
@@ -215,6 +216,7 @@ export function ReceiptApprovalForm({
           <Input
             id={`date-${receipt.id}`}
             type="date"
+            required
             value={occurredAt}
             onChange={(e) => setOccurredAt(e.target.value)}
           />

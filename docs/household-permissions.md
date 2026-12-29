@@ -4,7 +4,7 @@ A posting requires a signed-in member of the destination household. The database
 
 Only the wallet owner can change the wallet or its shares. Leaving removes the departing owner’s shares in that household. Existing transactions stay in household history. Members may see the household transaction even when the wallet itself is private. Editing or deleting a wallet-linked transaction or debt requires access to that wallet. A payment also requires access to the wallet linked to the debt.
 
-Envelope, receipt and debt references must belong to the destination. The app filters choices and clears incompatible selections. The database rechecks permission at submission. After rejection, refresh stale choices and correct the entry. Check Activity before retrying an unconfirmed save. Concurrent payment and receipt operations remain separate roadmap tasks.
+Envelope, receipt and debt references must belong to the destination. The app filters choices and clears incompatible selections. The database rechecks permission at submission. After rejection, refresh stale choices and correct the entry. Check Activity before retrying an unconfirmed save. See [receipt approval](receipt-approval.md) for concurrency and recovery.
 
 ## Upgrade and recovery
 

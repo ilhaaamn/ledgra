@@ -283,7 +283,7 @@ async function snapshot() {
     a.readers.getWalletsWithBalance(),
   ])
 }
-await result(write({ receipt_id: receipt.id, wallet_id: null }))
+await denied(write({ receipt_id: receipt.id, wallet_id: null }))
 await denied(write({ debt_id: debt.id, wallet_id: null }))
 const privateDebt = await insert(a, "debts", {
   household_id, name: "Private card", kind: "personal", wallet_id: privateA.id,
@@ -323,6 +323,11 @@ await denied(db.from("transactions").delete().eq("id", posted.id))
 await result(a.db.from("household_wallets").insert({ household_id, wallet_id: walletA.id }))
 await result(db.from("household_wallets").insert({ household_id, wallet_id: own.id }))
 assert.deepEqual(await householdActions(shared).leaveHousehold(household_id), { success: true })
+await denied(db.rpc("approve_receipt", {
+  p_household: household_id, p_receipt: receipt.id, p_currency: "BHD", p_total: 1,
+  p_merchant: null, p_occurred_at: "2026-09-01T00:00:00Z",
+  p_rows: [{ wallet_id: null, envelope_id: null, amount_minor: 1 }],
+}))
 const staleDebts = loadLibrary("../app/(app)/debts/actions", {
   "@/lib/dates": dates, "@/lib/money": money, "@/lib/queries": shared.readers,
   "next/cache": { revalidatePath: () => assert.fail("Revoked action refreshed") },
@@ -354,3 +359,7 @@ console.log("Household permissions passed")
 const { checkPayments } = await import("./payments.mjs")
 await checkPayments({ a, b, shared, walletA, walletB, privateA, privateDebt,
   result, denied, insert, loadLibrary, dates, money, project, z })
+
+const { checkReceipts } = await import("./receipts.mjs")
+await checkReceipts({ a, b, c, shared, walletA, walletB, privateA, own, envelope,
+  foreignEnvelope, result, denied, insert, loadLibrary, dates, money, project })

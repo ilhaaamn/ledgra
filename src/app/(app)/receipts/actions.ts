@@ -54,7 +54,7 @@ function parseJsonArray<T>(raw: string): T[] {
 }
 
 export async function approveReceipt(householdId: string, formData: FormData) {
-  const { supabase, user } = await requireUser()
+  const { supabase } = await requireUser()
   const receiptId = String(formData.get("receipt_id"))
   const merchant = String(formData.get("merchant") ?? "")
   const envelopeIdRaw = String(formData.get("envelope_id") ?? "")
@@ -67,13 +67,14 @@ export async function approveReceipt(householdId: string, formData: FormData) {
   const { data: receipt } = await supabase.from("receipts").select("currency_code, status, raw_ai")
     .eq("id", receiptId).eq("household_id", householdId).single()
   const detected = (receipt?.raw_ai as { currency?: string } | null)?.currency
-  if (!receipt || receipt.status !== "done" || receipt.currency_code !== ledger.currency_code ||
+  if (!receipt || !["done", "approved"].includes(receipt.status) || receipt.currency_code !== ledger.currency_code ||
       (detected && detected.trim().toUpperCase() !== ledger.currency_code) ||
       (formData.has("currency_code") && formData.get("currency_code") !== ledger.currency_code))
     throw new Error("Check receipt status and currency.")
   const decimals = decimalsFor(ledger.currency_code)
   const totalMinor = parseAmountToMinor(amountInput, decimals)
   if (totalMinor <= 0) throw new Error("Invalid receipt amount")
+  if (!occurredAt) throw new Error("Missing receipt date")
   const occurredAtIso = postingInstant(occurredAt, ledger.reporting_timezone)
 
   const splits = parseJsonArray<WalletSplitInput>(
@@ -101,29 +102,17 @@ export async function approveReceipt(householdId: string, formData: FormData) {
       amount_minor: typeof c.amount_minor === "number" ? c.amount_minor : NaN,
     }))
     .filter((c) => {
-      if (!Number.isSafeInteger(c.amount_minor) || c.amount_minor < 0) throw new Error("Invalid item amount")
-      return c.envelope_id && c.amount_minor > 0
+      if (!c.envelope_id || !Number.isSafeInteger(c.amount_minor) || c.amount_minor < 0) throw new Error("Invalid item amount")
+      return c.amount_minor > 0
     })
-
-  const base = {
-    user_id: user.id,
-    household_id: householdId, currency_code: ledger.currency_code,
-    type: "expense" as const,
-    merchant: merchant || null,
-    occurred_at: occurredAtIso,
-    source: "receipt" as const,
-    receipt_id: receiptId,
-  }
 
   const walletId = splits.length === 1 ? splits[0].wallet_id : null
 
-  let rows: Array<
-    typeof base & {
-      envelope_id: string | null
-      wallet_id: string | null
-      amount_minor: number
-    }
-  >
+  let rows: Array<{
+    envelope_id: string | null
+    wallet_id: string | null
+    amount_minor: number
+  }>
 
   if (categories.length > 0) {
     const categorizedTotal = categories.reduce(
@@ -133,7 +122,6 @@ export async function approveReceipt(householdId: string, formData: FormData) {
     if (categorizedTotal > totalMinor)
       throw new Error("Check receipt allocations")
     rows = categories.map((c) => ({
-      ...base,
       envelope_id: c.envelope_id,
       wallet_id: walletId,
       amount_minor: c.amount_minor,
@@ -143,7 +131,6 @@ export async function approveReceipt(householdId: string, formData: FormData) {
     const remainder = totalMinor - categorizedTotal
     if (remainder > 0) {
       rows.push({
-        ...base,
         envelope_id: envelopeId,
         wallet_id: walletId,
         amount_minor: remainder,
@@ -151,7 +138,6 @@ export async function approveReceipt(householdId: string, formData: FormData) {
     }
   } else if (splits.length > 0) {
     rows = splits.map((s) => ({
-      ...base,
       envelope_id: envelopeId,
       wallet_id: s.wallet_id,
       amount_minor: s.amount_minor,
@@ -159,7 +145,6 @@ export async function approveReceipt(householdId: string, formData: FormData) {
   } else {
     rows = [
       {
-        ...base,
         envelope_id: envelopeId,
         wallet_id: null,
         amount_minor: totalMinor,
@@ -203,18 +188,24 @@ export async function approveReceipt(householdId: string, formData: FormData) {
     rows = [...merged.values()]
   }
 
-  const { error: txnError } = await supabase.from("transactions").insert(rows)
-  if (txnError) throw new Error(txnError.message)
-
-  await supabase
-    .from("receipts")
-    .update({ status: "approved", merchant: merchant || null })
-    .eq("id", receiptId)
+  const { data, error } = await supabase.rpc("approve_receipt", {
+    p_household: householdId,
+    p_receipt: receiptId,
+    p_currency: ledger.currency_code,
+    p_total: totalMinor,
+    p_merchant: merchant || null,
+    p_occurred_at: occurredAtIso,
+    p_rows: rows,
+  })
+  if (error || !data?.length) {
+    return { error: "Approval unconfirmed. Check Receipts and Activity before retrying." }
+  }
 
   revalidatePath("/receipts")
   revalidatePath("/dashboard")
   revalidatePath("/wallets")
   revalidatePath("/transactions")
+  return { error: null }
 }
 
 export async function discardReceipt(formData: FormData) {

@@ -46,6 +46,8 @@ async function ready(id, probe) {
 export async function startDemo() {
   assert.equal(process.argv.length, 3, "No demo arguments allowed")
   assert.equal(process.env.DOCKER_HOST || socket, socket, "Local Docker required")
+  // An explicit local host can mask a remote context during inspection.
+  delete process.env.DOCKER_HOST
   assert.equal(execFileSync("docker", ["context", "inspect", "--format",
     "{{.Endpoints.docker.Host}}"], { encoding: "utf8" }).trim(), socket, "Local Docker required")
   // Pin every later CLI call (including the fault-injection helpers) to this socket.

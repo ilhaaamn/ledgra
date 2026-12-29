@@ -60,3 +60,17 @@ Before deploying, open **Authentication → Email Templates → Reset password**
 For a local check, use the full stack above and open the Mailpit URL from `supabase status`. To check delivery, use a test account at `/login`, select **Forgot password?**, and request a code. Enter it with matching new passwords. Confirm the new password works, the old password fails, and the used code is rejected. After a refresh, enter the email and choose **I already have a code** to resume.
 
 Run `node --experimental-strip-types --test tests/password-recovery.test.mjs` on Node 22.6+ for the mocked Auth check.
+
+## Contributor guides
+
+- Start with the [domain model](docs/domain-model.md) and [financial rules](docs/financial-rules.md) for ownership and worked examples.
+- Trace a save through the [architecture](docs/architecture.md), [workflows](docs/workflows.md) and [database](docs/database.md). Use the [testing guide](docs/testing.md) to reproduce it locally.
+- Check [ledger units and calendar](docs/ledger-policy.md), [household permissions](docs/household-permissions.md), [debt payments](docs/debt-payments.md) and [receipt approval](docs/receipt-approval.md) before changing data or retrying a write.
+
+### Decision records
+
+**Accepted** identifies a technical choice established in this codebase. **Proposed** identifies future behavior. Open product questions still need a decision.
+
+- Which records can I read or change? See [scope](docs/decisions/scope.md) and [wallet sharing](docs/decisions/wallet-sharing.md).
+- How does a report count an entry? See [currency](docs/decisions/currency.md), [timezone](docs/decisions/timezone.md) and [rounding](docs/decisions/rounding.md).
+- What happens if a save fails or the reply is lost? See [atomic writes](docs/decisions/atomic-writes.md).

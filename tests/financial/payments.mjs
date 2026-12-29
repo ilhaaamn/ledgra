@@ -1,3 +1,4 @@
+import { loadLedger } from "../load-library.mjs"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 
@@ -43,7 +44,9 @@ export async function checkPayments({ a, b, shared, walletA, walletB, privateA, 
       "next/cache": { revalidatePath() {} }, zod: { z },
     }
     const { recordDebtPayment } = loadLibrary("../app/(app)/debts/actions", imports)
-    const { deleteTransaction } = loadLibrary("../app/(app)/transactions/actions", imports)
+    const { deleteTransaction } = loadLibrary("../app/(app)/transactions/actions", {
+      ...imports, "@/modules/ledger": loadLedger(imports),
+    })
     const debt = await plan(actor)
     const balance = async () => (await actor.readers.getWalletsWithBalance())
       .find(w => w.id === wallet.id).available_minor

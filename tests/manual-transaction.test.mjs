@@ -1,16 +1,10 @@
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
 import test from "node:test"
 import * as money from "../src/lib/money.ts"
 import * as dates from "../src/lib/dates.ts"
-import ts from "typescript"
+import { loadLibrary, loadLedger } from "./load-library.mjs"
 import { z } from "zod"
 
-// Load the actual server action without starting Next or using hosted credentials.
-const source = readFileSync(new URL("../src/app/(app)/transactions/actions.ts", import.meta.url), "utf8")
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-})
 const household = crypto.randomUUID()
 function fixture(decimals = 3) {
   const paths = [], rows = []
@@ -37,8 +31,9 @@ function fixture(decimals = 3) {
     "next/cache": { revalidatePath: path => paths.push(path) },
     "@/lib/queries": { requireUser: () => actor, getHousehold: () => ({ currency_code: decimals === 3 ? "BHD" : "USD", reporting_timezone: "Asia/Bahrain" }) },
   }
-  const actions = {}
-  new Function("require", "exports", outputText)(name => imports[name], actions)
+  const actions = loadLibrary("../app/(app)/transactions/actions", {
+    ...imports, "@/modules/ledger": loadLedger(imports),
+  })
   return {
     paths, rows,
     rejectInsert(status) { failureStatus = status },
@@ -68,7 +63,9 @@ test("rejection is safe, corrected retry writes once and refreshes only on succe
   assert.equal(db.rows[0].currency_code, "BHD")
   assert.equal(Date.parse(db.rows[0].occurred_at), Date.parse("2026-06-14T21:00Z"))
   assert.equal(db.rows[0].household_id, household)
-  assert.ok(db.paths.includes(`/${household}/transactions`))
+  assert.deepEqual(db.paths, [
+    "/transactions", "/dashboard", "/wallets", `/${household}/dashboard`, `/${household}/transactions`,
+  ])
 })
 
 test("malformed input never reaches persistence or refresh", async () => {
@@ -103,4 +100,27 @@ test("a lost response may follow a commit, so check Activity before retrying", a
     assert.match(result.error, /Check Activity before retrying/)
   }
   assert.deepEqual(db.paths, [])
+})
+
+test("pure posting rules use the destination calendar, trusted actor and supplied clock", () => {
+  const { manualTransaction, preparePosting } = loadLibrary("../modules/ledger/rules", {
+    zod: { z }, "@/lib/money": money, "@/lib/dates": dates,
+  })
+  const usd = { currency_code: "USD", reporting_timezone: "America/New_York" }
+  const now = "2026-03-01T00:00:00.000Z"
+  const actor = crypto.randomUUID()
+  const input = manualTransaction.parse({
+    household_id: household, amount: "12.34", type: "expense", user_id: crypto.randomUUID(),
+    source: "receipt", note: "  ", wallet_id: "", envelope_id: "",
+  })
+  const prepare = fields => preparePosting({ ...input, ...fields }, usd, actor, now)
+  assert.deepEqual(prepare({}).row, {
+    user_id: actor, household_id: household, amount_minor: 1234, type: "expense",
+    currency_code: "USD", source: "manual", occurred_at: now,
+    wallet_id: null, envelope_id: null, merchant: null, note: null,
+  })
+  assert.equal(prepare({ occurred_at: "2026-06-01" }).row.occurred_at, "2026-06-01T04:00:00Z")
+  assert.equal(prepare({ occurred_at: "2026-06-01T00:00:00+03:00" }).row.occurred_at, "2026-05-31T21:00:00Z")
+  assert.equal(prepare({ amount: "12.345" }).ok, false)
+  assert.equal(preparePosting(input, null, actor, now).ok, false)
 })

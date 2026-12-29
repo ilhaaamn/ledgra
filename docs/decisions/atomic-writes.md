@@ -7,4 +7,4 @@
 
 Separate calls could leave expenses behind after a status failure. A unique expense per receipt would prevent valid splits. After a lost response, check Activity and follow the [payment](../debt-payments.md) or [receipt](../receipt-approval.md) retry instructions.
 
-[Manual and confirmed chat entries](../workflows.md) use a [single insert](../../src/app/%28app%29/transactions/actions.ts) without those replay guarantees. A missing acknowledgement alone cannot tell you whether to submit again.
+[Manual and confirmed chat entries](../workflows.md) use a [single insert](../../src/modules/ledger/queries.ts) without those replay guarantees. A missing acknowledgement alone cannot tell you whether to submit again.

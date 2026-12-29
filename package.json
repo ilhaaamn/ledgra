@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test:financial": "bash tests/financial/run.sh",
+    "demo:financial": "TZ=UTC node tests/financial/fixtures.mjs --demo",
     "db:types": "supabase gen types typescript --local > src/lib/supabase/types.generated.ts"
   },
   "dependencies": {

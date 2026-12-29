@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { execFileSync } from "node:child_process"
 import { createClient } from "@supabase/supabase-js"
-import ts from "typescript"
+import { loadLibrary } from "../load-library.mjs"
 import * as temporal from "@js-temporal/polyfill"
 
 function cliProject() {
@@ -20,20 +20,6 @@ function cliProject() {
 
 const demo = process.argv[2] === "--demo" ? await (await import("./demo.mjs")).startDemo() : null
 const { project, API_URL, ANON_KEY, SERVICE_ROLE_KEY } = demo ?? cliProject()
-
-// Execute Ledgra's real readers, replacing only Next's request/session wiring.
-function loadLibrary(name, imports = {}) {
-  const source = readFileSync(new URL(`../../src/lib/${name}.ts`, import.meta.url), "utf8")
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  })
-  const exports = {}
-  new Function("require", "exports", outputText)(key => {
-    assert.ok(Object.hasOwn(imports, key), `Unexpected import: ${key}`)
-    return imports[key]
-  }, exports)
-  return exports
-}
 
 const dates = loadLibrary("dates", { "@js-temporal/polyfill": temporal })
 async function result(query) {

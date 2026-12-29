@@ -1,1 +1,5 @@
-export { default } from "../../wallets/page"
+import { WalletsScreen } from "@/components/wallets/wallets-screen"
+
+export default function HouseholdWalletsPage() {
+  return <WalletsScreen />
+}

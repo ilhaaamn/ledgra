@@ -4,7 +4,7 @@ Ledgra helps households track income, expenses and debt, see wallet balances and
 
 ## Run locally
 
-Use Node.js 22.6+, pnpm 10, Docker with a running engine and the Supabase CLI (tested with 2.109.1). From the checkout root, install dependencies and start a local dashboard stack. The first run downloads images and applies [migrations](supabase/migrations) to a new database.
+Use Node.js 22.6+, pnpm 10, Docker with a running engine and Supabase CLI 2.109.1 (the version used by the financial fixtures). From the checkout root, install dependencies and start a local dashboard stack. The first run downloads images and applies [migrations](supabase/migrations) to a new database.
 
 ```sh
 pnpm install --frozen-lockfile

@@ -1,7 +1,7 @@
 "use client"
 
 import { canUseWallet } from "@/lib/wallet-access"
-import { useEffect, useState } from "react"
+import { Fragment, useEffect, useId, useState } from "react"
 import { useParams } from "next/navigation"
 import { decimalsFor } from "@/lib/money"
 import { useChat } from "@ai-sdk/react"
@@ -31,6 +31,20 @@ function ChatSheet(props: ChatPanelProps) {
   const active = props.households.find(h => h.id === (props.householdId || choice))
   const [open, setOpen] = useState(false)
 
+  // The sheet unmounts its content on close. Keep the conversation here
+  // and let the SDK create a fresh session only when the destination changes.
+  const session = useId()
+  const { messages, sendMessage, status, error, addToolResult } = useChat({
+    id: `${session}:${active?.id ?? ""}`,
+    transport: new DefaultChatTransport({ body: { householdId: active?.id } }),
+  })
+  const isLoading = status === "submitted" || status === "streaming"
+
+  function handleSend(content: string) {
+    if (!active?.currency_code || !content.trim() || isLoading) return
+    sendMessage({ text: content })
+  }
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
@@ -58,51 +72,25 @@ function ChatSheet(props: ChatPanelProps) {
             </select>
           )}
           {active?.currency_code && (
-            <HouseholdChat key={active.id} householdId={active.id} households={[active]}
-              envelopes={props.envelopes.filter(e => e.household_id === active.id)}
-              wallets={props.wallets.filter(w => canUseWallet(w, active.id, active.currency_code))}
-              decimals={decimalsFor(active.currency_code)} currencyCode={active.currency_code} />
+            <Fragment key={active.id}>
+              <ChatMessages
+                messages={messages}
+                isLoading={isLoading}
+                error={error}
+                onSuggestionClick={handleSend}
+                householdId={active.id}
+                households={[active]}
+                envelopes={props.envelopes.filter(e => e.household_id === active.id)}
+                wallets={props.wallets.filter(w => canUseWallet(w, active.id, active.currency_code))}
+                decimals={decimalsFor(active.currency_code)}
+                currencyCode={active.currency_code}
+                addToolResult={addToolResult}
+              />
+              <ChatInput onSend={handleSend} disabled={isLoading} />
+            </Fragment>
           )}
         </SheetContent>
       </Sheet>
-    </>
-  )
-}
-
-function HouseholdChat({ householdId, households, envelopes, wallets, decimals, currencyCode }: ChatPanelProps & { decimals: number; currencyCode: string }) {
-  const { messages, sendMessage, status, error, addToolResult } = useChat({
-    transport: new DefaultChatTransport({
-      body: { householdId },
-    }),
-  })
-
-  const isLoading = status === "submitted" || status === "streaming"
-
-  function handleSend(content: string) {
-    if (!content.trim() || isLoading) return
-    sendMessage({ text: content })
-  }
-
-  function handleSuggestionClick(suggestion: string) {
-    handleSend(suggestion)
-  }
-
-  return (
-    <>
-      <ChatMessages
-        messages={messages}
-        isLoading={isLoading}
-        error={error}
-        onSuggestionClick={handleSuggestionClick}
-        householdId={householdId}
-        households={households}
-        envelopes={envelopes}
-        wallets={wallets}
-        decimals={decimals}
-        currencyCode={currencyCode}
-        addToolResult={addToolResult}
-      />
-      <ChatInput onSend={handleSend} disabled={isLoading} />
     </>
   )
 }

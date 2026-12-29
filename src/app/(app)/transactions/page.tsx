@@ -56,6 +56,7 @@ export default async function TransactionsPage({
         </div>
         <div className="hidden md:block">
           <TransactionDialogButton
+            key={defaultHouseholdId}
             householdId={defaultHouseholdId}
             households={households}
             envelopes={envelopes}

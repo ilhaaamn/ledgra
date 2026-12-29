@@ -21,17 +21,12 @@ import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { dateKey, parseDateRange, rangeLabel } from "@/lib/dates"
 import { decimalsFor, formatMoney, groupByCurrency } from "@/lib/money"
-import {
-  getEnvelopes,
-  getEnvelopesWithSpend,
-  getHouseholds,
-  getMonthlyTotals,
-  type Ledger,
-  getRecentTransactions,
-  getTrend,
-  getWallets,
-  requireUser,
-} from "@/lib/queries"
+import { getEnvelopes, getEnvelopesWithSpend } from "@/modules/budgeting/queries"
+import { getHouseholds, type Ledger } from "@/modules/households/queries"
+import { getMonthlyTotals, getTrend } from "@/modules/reporting/queries"
+import { getRecentTransactions } from "@/modules/ledger/queries"
+import { getWallets } from "@/modules/wallets/queries"
+import { requireUser } from "@/modules/identity/queries"
 import { cn } from "@/lib/utils"
 
 export default async function DashboardPage({

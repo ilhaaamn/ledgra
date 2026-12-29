@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { execFileSync } from "node:child_process"
 import { createClient } from "@supabase/supabase-js"
-import { loadLibrary, loadPostingAction } from "../load-library.mjs"
+import { loadLibrary, loadPostingAction, loadReaders } from "../load-library.mjs"
 import * as temporal from "@js-temporal/polyfill"
 
 function cliProject() {
@@ -36,12 +36,12 @@ async function signup(name) {
     email: `${name}@example.com`, password: crypto.randomUUID(),
   }))
   const household = await result(db.from("households").select("id").single())
-  const readers = loadLibrary("queries", {
+  const { readers, modules } = loadReaders({
     "@/lib/dates": dates,
     "@/lib/supabase/server": { createClient: () => db },
     "next/navigation": { redirect: () => assert.fail("Expected a signed-in user") },
   })
-  return { db, readers, user_id: user.id, household_id: household.id }
+  return { db, readers, modules, user_id: user.id, household_id: household.id }
 }
 
 const a = await signup("owner-a")
@@ -58,7 +58,7 @@ function householdActions(actor) {
   return loadLibrary("../app/(app)/households/actions", {
     "next/cache": { revalidatePath() {} },
     "next/navigation": {},
-    "@/lib/queries": { requireUser: () => ({ supabase: actor.db, user: { id: actor.user_id } }) },
+    "@/modules/identity/queries": { requireUser: () => ({ supabase: actor.db, user: { id: actor.user_id } }) },
     "@/lib/supabase/server": {
       createAdminClient: () => createClient(API_URL, SERVICE_ROLE_KEY, {
         global: demo?.global ?? {}, auth: { persistSession: false, autoRefreshToken: false },
@@ -158,9 +158,40 @@ assert.ok(foreignReceipt)
 const money = loadLibrary("money")
 const chat = loadLibrary("chat/tools", {
   ai: { tool: config => config }, zod: { z },
-  "@/lib/dates": dates, "@/lib/money": money, "@/lib/queries": shared.readers,
+  "@/lib/dates": dates, "@/lib/money": money, ...shared.modules,
   "@/lib/supabase/server": { createClient: () => db },
 })
+
+// Invoke the actual route with a deterministic stream boundary. No model request.
+const { POST } = loadLibrary("../app/api/chat/route", {
+  ...shared.modules,
+  "@/lib/money": money,
+  "@/lib/chat/tools": chat,
+  "@/lib/wallet-access": loadLibrary("wallet-access"),
+  "@/lib/chat/system-prompt": loadLibrary("chat/system-prompt", {
+    "@/lib/dates": dates, "@/lib/money": money,
+  }),
+  "@ai-sdk/openai": { createOpenAI: () => () => "local" },
+  ai: {
+    convertToModelMessages: messages => messages,
+    stepCountIs: count => count,
+    streamText: ({ system, tools }) => ({
+      async toUIMessageStreamResponse() {
+        assert.match(system, /Groceries/)
+        assert.match(system, /12\.345/)
+        assert.ok(!system.includes(walletB.id))
+        const spend = await tools.querySpending.execute({ limit: 1 })
+        const status = await tools.getBudgetStatus.execute({})
+        return Response.json([spend.summary.count, status.budgets[0].name])
+      },
+    }),
+  },
+})
+const response = await POST(new Request("http://localhost/api/chat", {
+  method: "POST", body: JSON.stringify({ householdId: household_id, messages: [{ role: "user", parts: [] }] }),
+}))
+assert.deepEqual(await response.json(), [1, "Groceries"])
+
 const proposal = chat.createTransactionTool("BHD").inputSchema
 const large = { type: "expense", amount: "9007199254740.991", currency: "BHD" }
 assert.equal(money.parseAmountToMinor(proposal.parse(large).amount, 3), Number.MAX_SAFE_INTEGER)
@@ -174,7 +205,7 @@ for (const [actor, wallet, currency, amount, minor] of [
   })
   const paths = []
   const { createTransaction, deleteTransaction } = loadPostingAction("transactions", {
-    "@/lib/dates": dates, "@/lib/money": money, "@/lib/queries": actor.readers,
+    "@/lib/dates": dates, "@/lib/money": money, ...actor.modules,
     "next/cache": { revalidatePath: path => paths.push(path) },
   })
   const form = new FormData()
@@ -204,6 +235,34 @@ for (const [actor, wallet, currency, amount, minor] of [
   assert.equal(await balance(), before)
 }
 const spending = chat.querySpendingTool(household_id, 3, "BHD", "Asia/Bahrain")
+const recent = (member) => shared.readers.getRecentTransactions(2, june, undefined, member)
+assert.deepEqual((await recent()).map(t => t.id), [expenseA.id, expenseB.id])
+assert.deepEqual((await recent(b.user_id)).map(t => t.amount_minor), [1234, 1000])
+assert.deepEqual(await recent(shared.user_id), [])
+assert.equal(await b.readers.getHousehold(household_id), null)
+const budget = chat.getBudgetStatusTool(household_id, 3, "BHD")
+assert.deepEqual((await budget.execute({})).budgets.map(row => row.name), ["Groceries"])
+
+// Only the disposable project's authenticated grant is changed. Keep RLS active.
+function transactionAccess(command) {
+  execFileSync("docker", ["exec", "-i", "supabase_db_" + project,
+    "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1"], { input: command })
+}
+transactionAccess("revoke select on public.transactions from authenticated")
+try {
+  const failure = { message: "Could not load data." }
+  await assert.rejects(recent(shared.user_id), failure)
+  await assert.rejects(shared.readers.getMonthlyTotals(june, household_id), failure)
+  await assert.rejects(shared.readers.getWalletsWithBalance(), failure)
+  await assert.rejects(budget.execute({}), failure)
+  assert.deepEqual(await spending.execute({}), { success: false, error: failure.message })
+} finally {
+  transactionAccess("grant select on public.transactions to authenticated")
+}
+assert.deepEqual(await recent(shared.user_id), [])
+assert.deepEqual((await recent()).map(t => t.id), [expenseA.id, expenseB.id])
+assert.equal((await spending.execute({ limit: 1 })).summary.count, 1)
+console.log("Reader ordering, member filters, empty results, failed reads and retry passed")
 const { summaries } = await spending.execute({
   allHouseholds: true, dateRange: { from: "2026-06-01", to: "2026-06-30" },
 })
@@ -275,7 +334,7 @@ const control = await insert(a, "transactions", {
   household_id, type: "expense", amount_minor: 1, envelope_id: oldEnvelope.id,
 })
 const { deleteEnvelope } = loadLibrary("../app/(app)/envelopes/actions", {
-  "@/lib/money": money, "@/lib/queries": a.readers, "next/cache": { revalidatePath() {} },
+  "@/lib/money": money, ...a.modules, "next/cache": { revalidatePath() {} },
 })
 await deleteEnvelope(oldEnvelope.id, envelope.id)
 const reassigned = await result(a.db.from("transactions").select().eq("id", control.id).single())
@@ -381,7 +440,7 @@ await denied(db.rpc("approve_receipt", {
   p_rows: [{ wallet_id: null, envelope_id: null, amount_minor: 1 }],
 }))
 const staleDebts = loadPostingAction("debts", {
-  "@/lib/dates": dates, "@/lib/money": money, "@/lib/queries": shared.readers,
+  "@/lib/dates": dates, "@/lib/money": money, ...shared.modules,
   "next/cache": { revalidatePath: () => assert.fail("Revoked action refreshed") },
 })
 for (const mutate of [staleDebts.archiveDebt, staleDebts.deleteDebt]) {

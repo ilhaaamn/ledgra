@@ -29,7 +29,10 @@ function fixture(decimals = 3) {
     "@/lib/money": money,
     "@/lib/dates": dates,
     "next/cache": { revalidatePath: path => paths.push(path) },
-    "@/lib/queries": { requireUser: () => actor, getHousehold: () => ({ currency_code: decimals === 3 ? "BHD" : "USD", reporting_timezone: "Asia/Bahrain" }) },
+    "@/modules/identity/queries": { requireUser: () => actor },
+    "@/lib/supabase/server": {},
+    "@/modules/receipts/queries": {},
+    "@/modules/households/queries": { getHousehold: () => ({ currency_code: decimals === 3 ? "BHD" : "USD", reporting_timezone: "Asia/Bahrain" }) },
   }
   const actions = loadLibrary("../app/(app)/transactions/actions", {
     ...imports, "@/modules/ledger": loadLedger(imports),

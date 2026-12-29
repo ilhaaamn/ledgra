@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { formatMoney } from "@/lib/money"
-import type { HouseholdMemberWithProfile } from "@/lib/queries"
+import { type HouseholdMemberWithProfile } from "@/modules/households/queries"
 import type { Envelope, Household, Transaction, Wallet } from "@/lib/supabase/types"
 
 

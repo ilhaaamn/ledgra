@@ -4,7 +4,7 @@ import { User } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback } from "react"
 
-import type { HouseholdMemberWithProfile } from "@/lib/queries"
+import { type HouseholdMemberWithProfile } from "@/modules/households/queries"
 import {
   Select,
   SelectContent,

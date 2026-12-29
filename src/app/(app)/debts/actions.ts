@@ -4,7 +4,8 @@ import { postingRules, postDebtPayment } from "@/modules/ledger"
 import { revalidatePath } from "next/cache"
 
 import { decimalsFor, parseAmountToMinor } from "@/lib/money"
-import { requireLedger, requireUser } from "@/lib/queries"
+import { requireLedger } from "@/modules/households/queries"
+import { requireUser } from "@/modules/identity/queries"
 import type { DebtKind } from "@/lib/supabase/types"
 
 const ALLOWED_KINDS: DebtKind[] = ["installment", "flexi", "personal"]

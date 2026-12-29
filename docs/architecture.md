@@ -4,7 +4,7 @@ Start with the [domain model](domain-model.md) for ownership and the [workflow g
 
 ## Current application
 
-Next.js pages load data through [server queries](../src/lib/queries.ts). Client dialogs collect input and call server actions. The [Supabase server client](../src/lib/supabase/server.ts) carries the session. PostgreSQL enforces [household membership and wallet access](../supabase/migrations/20261228000000_household_permissions.sql) and [ledger units](../supabase/migrations/20261227000000_ledger_units.sql). A selection in the UI alone cannot grant access.
+Next.js pages load data through [server queries](../src/modules/). Client dialogs collect input and call server actions. The [Supabase server client](../src/lib/supabase/server.ts) carries the session. PostgreSQL enforces [household membership and wallet access](../supabase/migrations/20261228000000_household_permissions.sql) and [ledger units](../supabase/migrations/20261227000000_ledger_units.sql). A selection in the UI alone cannot grant access.
 
 | Entry point | Scope read | Destination for new records |
 | --- | --- | --- |

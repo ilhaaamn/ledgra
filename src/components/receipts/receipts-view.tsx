@@ -3,13 +3,11 @@ import { decimalsFor } from "@/lib/money"
 import { ReceiptCard } from "@/components/receipts/receipt-card"
 import { ReceiptUploader } from "@/components/receipts/receipt-uploader"
 import { ReceiptsRealtime } from "@/components/receipts/receipts-realtime"
-import {
-  getEnvelopes,
-  getHouseholds,
-  getPendingReceipts,
-  getWallets,
-  requireUser,
-} from "@/lib/queries"
+import { getEnvelopes } from "@/modules/budgeting/queries"
+import { getHouseholds } from "@/modules/households/queries"
+import { getPendingReceipts } from "@/modules/receipts/queries"
+import { getWallets } from "@/modules/wallets/queries"
+import { requireUser } from "@/modules/identity/queries"
 
 export async function ReceiptsView({
   householdId,

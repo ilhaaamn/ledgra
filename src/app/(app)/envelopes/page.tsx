@@ -14,11 +14,8 @@ import {
 } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { decimalsFor, formatMoney, groupByCurrency } from "@/lib/money"
-import {
-  getEnvelopesWithSpend,
-  getHouseholds,
-  type EnvelopeSpend,
-} from "@/lib/queries"
+import { getEnvelopesWithSpend, type EnvelopeSpend } from "@/modules/budgeting/queries"
+import { getHouseholds } from "@/modules/households/queries"
 import type { EnvelopeMainCategory, Household } from "@/lib/supabase/types"
 import { cn } from "@/lib/utils"
 

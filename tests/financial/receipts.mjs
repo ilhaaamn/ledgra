@@ -105,7 +105,7 @@ export async function checkReceipts({ a, b, c, shared, walletA, walletB, private
     const r = await insert(actor, "receipts", { household_id, status: "done" })
     const paths = []
     const actions = loadPostingAction("receipts", {
-      "@/lib/money": money, "@/lib/dates": dates, "@/lib/queries": actor.readers,
+      "@/lib/money": money, "@/lib/dates": dates, ...actor.modules,
       "next/cache": { revalidatePath: path => paths.push(path) },
     })
     const form = new FormData()

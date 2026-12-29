@@ -21,7 +21,8 @@ import {
 } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { decimalsFor, formatMoney } from "@/lib/money"
-import { getProfile, getWalletsWithBalance, type WalletBalance } from "@/lib/queries"
+import { getProfile } from "@/modules/identity/queries"
+import { getWalletsWithBalance, type WalletBalance } from "@/modules/wallets/queries"
 import type { WalletKind } from "@/lib/supabase/types"
 import { cn } from "@/lib/utils"
 

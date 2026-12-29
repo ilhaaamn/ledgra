@@ -7,13 +7,10 @@ import { ChatPanel } from "@/components/chat/chat-panel"
 import { HouseholdSwitcherWrapper } from "@/components/household-switcher-wrapper"
 import { MobileFab } from "@/components/mobile-fab"
 import { SidebarFooter } from "@/components/sidebar-footer"
-import {
-  getEnvelopes,
-  getAllHouseholds,
-  isLedger,
-  getAllWallets,
-  requireUser,
-} from "@/lib/queries"
+import { getEnvelopes } from "@/modules/budgeting/queries"
+import { getAllHouseholds, isLedger } from "@/modules/households/queries"
+import { getAllWallets } from "@/modules/wallets/queries"
+import { requireUser } from "@/modules/identity/queries"
 
 export default async function AppLayout({
   children,

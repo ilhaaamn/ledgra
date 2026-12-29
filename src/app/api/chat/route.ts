@@ -7,14 +7,11 @@ import {
 } from "ai"
 import { createOpenAI } from "@ai-sdk/openai"
 
-import {
-  requireUser,
-  getProfile,
-  getHousehold,
-  getEnvelopes,
-  getWallets,
-  getRecentTransactions,
-} from "@/lib/queries"
+import { requireUser, getProfile } from "@/modules/identity/queries"
+import { getHousehold } from "@/modules/households/queries"
+import { getEnvelopes } from "@/modules/budgeting/queries"
+import { getWallets } from "@/modules/wallets/queries"
+import { getRecentTransactions } from "@/modules/ledger/queries"
 import { decimalsFor } from "@/lib/money"
 import { buildSystemPrompt } from "@/lib/chat/system-prompt"
 import {

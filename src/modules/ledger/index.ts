@@ -1,4 +1,5 @@
-import { getHousehold, requireUser } from "@/lib/queries"
+import { getHousehold } from "@/modules/households/queries"
+import { requireUser } from "@/modules/identity/queries"
 import { insertPosting } from "./queries"
 import { manualTransaction, preparePosting } from "./rules"
 

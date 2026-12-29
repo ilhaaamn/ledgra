@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache"
 
 import { postManualTransaction, reverseDebtPayment } from "@/modules/ledger"
-import { getReceiptById, requireUser } from "@/lib/queries"
+import { getReceiptById } from "@/modules/receipts/queries"
+import { requireUser } from "@/modules/identity/queries"
 import type { Receipt } from "@/lib/supabase/types"
 
 export async function createTransaction(formData: FormData) {

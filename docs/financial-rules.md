@@ -20,7 +20,7 @@ Omitting the wallet leaves cash unchanged. Omitting the envelope leaves Grocerie
 
 ### How the readers count entries
 
-The [queries](../src/lib/queries.ts) answer different questions.
+The [queries](../src/modules/) answer different questions.
 
 - **Wallet availability** uses visible linked income minus expenses across dates and households. For ordinary wallets, add that flow to the stored opening balance. Readers with different transaction visibility can get different totals.
 - **Credit cards** use outstanding = max(0, −flow) + remaining amounts on visible active debts linked to the card. Available credit = max(0, credit limit − outstanding).

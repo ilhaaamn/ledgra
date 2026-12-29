@@ -1,6 +1,6 @@
 "use server"
 
-import { postingInstant } from "@/lib/dates"
+import { postingRules, postDebtPayment } from "@/modules/ledger"
 import { revalidatePath } from "next/cache"
 
 import { decimalsFor, parseAmountToMinor } from "@/lib/money"
@@ -159,14 +159,15 @@ export async function recordDebtPayment(
   let amount: number
   let instant: string
   try {
-    amount = parseAmountToMinor(String(formData.get("amount") ?? ""), decimalsFor(ledger.currency_code))
+    const rules = postingRules(ledger)
+    amount = rules.amount(String(formData.get("amount") ?? ""))
     if (amount <= 0) throw new Error()
-    instant = postingInstant(date, ledger.reporting_timezone)
+    instant = rules.instant(date)
   } catch {
     return { ok: false, error: "Check the payment date, amount and decimal places." } as const
   }
 
-  const { data, error, status } = await supabase.rpc("record_debt_payment", {
+  const { data, error, status } = await postDebtPayment(supabase, {
     p_household: householdId,
     p_debt: debtId,
     p_request: request,

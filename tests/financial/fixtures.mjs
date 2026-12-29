@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { execFileSync } from "node:child_process"
 import { createClient } from "@supabase/supabase-js"
-import { loadLibrary } from "../load-library.mjs"
+import { loadLibrary, loadPostingAction } from "../load-library.mjs"
 import * as temporal from "@js-temporal/polyfill"
 
 function cliProject() {
@@ -165,6 +165,44 @@ const proposal = chat.createTransactionTool("BHD").inputSchema
 const large = { type: "expense", amount: "9007199254740.991", currency: "BHD" }
 assert.equal(money.parseAmountToMinor(proposal.parse(large).amount, 3), Number.MAX_SAFE_INTEGER)
 assert.equal(proposal.safeParse({ ...large, amount: "1e3" }).success, false)
+// Cross the same proposal → confirmed manual action boundary as the chat card.
+for (const [actor, wallet, currency, amount, minor] of [
+  [a, walletA, "BHD", "12.345", 12345], [b, walletB, "USD", "12.34", 1234],
+]) {
+  const input = chat.createTransactionTool(currency).inputSchema.parse({
+    type: "expense", amount, currency, walletId: wallet.id, occurredAt: "2026-06-15",
+  })
+  const paths = []
+  const { createTransaction, deleteTransaction } = loadPostingAction("transactions", {
+    "@/lib/dates": dates, "@/lib/money": money, "@/lib/queries": actor.readers,
+    "next/cache": { revalidatePath: path => paths.push(path) },
+  })
+  const form = new FormData()
+  for (const [key, value] of Object.entries({
+    household_id: actor.household_id, type: input.type, amount: input.amount,
+    currency_code: input.currency, occurred_at: input.occurredAt, wallet_id: input.walletId,
+    merchant: "Confirmed proposal",
+  })) form.set(key, value)
+  const balance = async () => (await actor.readers.getWalletsWithBalance())[0].available_minor
+  const before = await balance()
+  form.set("wallet_id", actor === a ? walletB.id : walletA.id)
+  assert.equal((await createTransaction(form)).ok, false)
+  assert.deepEqual(paths, [])
+  assert.equal(await balance(), before)
+  form.set("wallet_id", input.walletId)
+  assert.ok((await createTransaction(form)).ok)
+  const matches = async scope => (await actor.readers.getRecentTransactions(50, undefined, scope))
+    .filter(row => row.merchant === "Confirmed proposal")
+  const rows = await matches(actor.household_id)
+  assert.equal(rows.length, 1)
+  assert.deepEqual(await matches(), rows)
+  assert.equal(rows[0].source, "manual")
+  assert.equal(rows[0].user_id, actor.user_id)
+  assert.equal(rows[0].amount_minor, minor)
+  assert.equal(await balance(), before - minor)
+  assert.ok((await deleteTransaction(rows[0].id)).ok)
+  assert.equal(await balance(), before)
+}
 const spending = chat.querySpendingTool(household_id, 3, "BHD", "Asia/Bahrain")
 const { summaries } = await spending.execute({
   allHouseholds: true, dateRange: { from: "2026-06-01", to: "2026-06-30" },
@@ -232,7 +270,16 @@ await checkIsolation(a, b, "receipts", receipt, { status: "approved" })
 await checkIsolation(a, b, "wallets", walletA, { balance_minor: 1 })
 await checkIsolation(b, a, "wallets", walletB, { balance_minor: 1 })
 // A successful owner mutation distinguishes RLS denial from a broken write path.
-const control = await insert(a, "transactions", { household_id, type: "expense", amount_minor: 1 })
+const oldEnvelope = await insert(a, "envelopes", { household_id, name: "Reassign" })
+const control = await insert(a, "transactions", {
+  household_id, type: "expense", amount_minor: 1, envelope_id: oldEnvelope.id,
+})
+const { deleteEnvelope } = loadLibrary("../app/(app)/envelopes/actions", {
+  "@/lib/money": money, "@/lib/queries": a.readers, "next/cache": { revalidatePath() {} },
+})
+await deleteEnvelope(oldEnvelope.id, envelope.id)
+const reassigned = await result(a.db.from("transactions").select().eq("id", control.id).single())
+assert.deepEqual(reassigned, { ...control, envelope_id: envelope.id })
 const changed = await result(a.db.from("transactions").update({ amount_minor: 2 })
   .eq("id", control.id).select().single())
 assert.equal(changed.amount_minor, 2)
@@ -333,7 +380,7 @@ await denied(db.rpc("approve_receipt", {
   p_merchant: null, p_occurred_at: "2026-09-01T00:00:00Z",
   p_rows: [{ wallet_id: null, envelope_id: null, amount_minor: 1 }],
 }))
-const staleDebts = loadLibrary("../app/(app)/debts/actions", {
+const staleDebts = loadPostingAction("debts", {
   "@/lib/dates": dates, "@/lib/money": money, "@/lib/queries": shared.readers,
   "next/cache": { revalidatePath: () => assert.fail("Revoked action refreshed") },
 })
@@ -363,11 +410,11 @@ console.log("Household permissions passed")
 
 const { checkPayments } = await import("./payments.mjs")
 await checkPayments({ a, b, shared, walletA, walletB, privateA, privateDebt,
-  result, denied, insert, loadLibrary, dates, money, project, z })
+  result, denied, insert, dates, money, project })
 
 const { checkReceipts } = await import("./receipts.mjs")
 await checkReceipts({ a, b, c, shared, walletA, walletB, privateA, own, envelope,
-  foreignEnvelope, result, denied, insert, loadLibrary, dates, money, project })
+  foreignEnvelope, result, denied, insert, dates, money, project })
 
 if (demo) {
   await demo.prompt("reset")

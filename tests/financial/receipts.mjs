@@ -1,8 +1,9 @@
+import { loadPostingAction } from "../load-library.mjs"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 
 export async function checkReceipts({ a, b, c, shared, walletA, walletB, privateA, own,
-  envelope, foreignEnvelope, result, denied, insert, loadLibrary, dates, money, project }) {
+  envelope, foreignEnvelope, result, denied, insert, dates, money, project }) {
   // fixtures.mjs verified the isolated Docker project and loopback endpoint.
   const sql = input => execFileSync("docker", ["exec", "-i", "supabase_db_" + project,
     "psql", "-U", "postgres", "-At", "-v", "ON_ERROR_STOP=1"], { input, encoding: "utf8" }).trim()
@@ -48,8 +49,9 @@ export async function checkReceipts({ a, b, c, shared, walletA, walletB, private
   assert.deepEqual(await linked(), [])
   assert.equal(await balance(), before)
   assert.equal(await status(), "done")
+  // Leave time for the Docker psql probe to start even on a busy local engine.
   sql(`create or replace function private.test_split() returns trigger language plpgsql as $$
-    begin perform pg_sleep(0.25); return new; end $$;`)
+    begin perform pg_sleep(1); return new; end $$;`)
 
   const concurrent = Promise.all([result(rpc()), result(rpc())])
   let blocked = false
@@ -102,7 +104,7 @@ export async function checkReceipts({ a, b, c, shared, walletA, walletB, private
     const household_id = actor.household_id
     const r = await insert(actor, "receipts", { household_id, status: "done" })
     const paths = []
-    const actions = loadLibrary("../app/(app)/receipts/actions", {
+    const actions = loadPostingAction("receipts", {
       "@/lib/money": money, "@/lib/dates": dates, "@/lib/queries": actor.readers,
       "next/cache": { revalidatePath: path => paths.push(path) },
     })
@@ -115,10 +117,17 @@ export async function checkReceipts({ a, b, c, shared, walletA, walletB, private
     const approve = () => actions.approveReceipt(household_id, form)
     await approve() // Discard the committed response.
     assert.equal((await approve()).error, null)
-    assert.ok(paths.includes("/transactions"))
+    const refresh = ["/receipts", "/dashboard", "/wallets", "/transactions"]
+    assert.deepEqual(paths, [...refresh, ...refresh])
     const read = () => result(actor.db.from("transactions").select().eq("receipt_id", r.id))
     const posted = await read()
     assert.equal(posted.length, actor === a ? 2 : 1)
+    for (const row of posted) {
+      assert.equal(row.source, "receipt")
+      assert.equal(row.user_id, actor.user_id)
+      assert.equal(row.wallet_id, wallet.id)
+      assert.equal(Date.parse(row.occurred_at), Date.parse(actor === a ? "2026-09-01T21:00Z" : "2026-09-02T04:00Z"))
+    }
     assert.equal(posted.reduce((n,t) => n + t.amount_minor, 0), minor)
     await result(actor.db.from("transactions").delete().eq("id", posted[0].id).select().single())
     assert.equal((await approve()).error, null)

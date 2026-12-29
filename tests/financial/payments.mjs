@@ -1,9 +1,9 @@
-import { loadLedger } from "../load-library.mjs"
+import { loadPostingAction } from "../load-library.mjs"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 
 export async function checkPayments({ a, b, shared, walletA, walletB, privateA, privateDebt,
-  result, denied, insert, loadLibrary, dates, money, project, z }) {
+  result, denied, insert, dates, money, project }) {
   // The caller verified the disposable project's Docker port and API URL.
   // SQL is for fault injection only. All writes below use ordinary sessions.
   function sql(command) {
@@ -39,14 +39,13 @@ export async function checkPayments({ a, b, shared, walletA, walletB, privateA, 
 
   // Real server actions, wallet and Activity readers.
   for (const [actor, wallet, factor] of [[a, walletA, 1000], [b, walletB, 100]]) {
+    const paths = []
     const imports = {
       "@/lib/dates": dates, "@/lib/money": money, "@/lib/queries": actor.readers,
-      "next/cache": { revalidatePath() {} }, zod: { z },
+      "next/cache": { revalidatePath: path => paths.push(path) },
     }
-    const { recordDebtPayment } = loadLibrary("../app/(app)/debts/actions", imports)
-    const { deleteTransaction } = loadLibrary("../app/(app)/transactions/actions", {
-      ...imports, "@/modules/ledger": loadLedger(imports),
-    })
+    const { recordDebtPayment } = loadPostingAction("debts", imports)
+    const { deleteTransaction } = loadPostingAction("transactions", imports)
     const debt = await plan(actor)
     const balance = async () => (await actor.readers.getWalletsWithBalance())
       .find(w => w.id === wallet.id).available_minor
@@ -63,12 +62,19 @@ export async function checkPayments({ a, b, shared, walletA, walletB, privateA, 
     const submit = () => recordDebtPayment(debt.household_id, debt.id, fd)
     const first = await submit()
     assert.ok(first.ok, first.error)
+    assert.deepEqual(paths, ["/debts", `/${debt.household_id}/debts`, "/dashboard",
+      `/${debt.household_id}/dashboard`, "/transactions", `/${debt.household_id}/transactions`, "/wallets"])
     assert.deepEqual(await submit(), first)
     await check(debt, 400 * factor, 1, 1, actor)
     assert.equal(await expense(), baseline + 100 * factor)
     assert.equal(await balance(), before - 100 * factor)
     const activity = await actor.readers.getRecentTransactions(50, undefined, debt.household_id)
     assert.equal(activity.filter(t => t.debt_id === debt.id && t.id === first.id).length, 1)
+    const row = activity.find(t => t.id === first.id)
+    assert.equal(row.source, "manual")
+    assert.equal(row.user_id, actor.user_id)
+    assert.equal(row.wallet_id, wallet.id)
+    assert.equal(Date.parse(row.occurred_at), Date.parse(actor === a ? "2026-08-03T21:00Z" : "2026-08-04T04:00Z"))
     assert.equal((await actor.readers.getDebts(debt.household_id))
       .find(d => d.id === debt.id).remaining_minor, 400 * factor)
     assert.equal((await deleteTransaction(first.id)).ok, false)

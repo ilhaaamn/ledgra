@@ -1,3 +1,4 @@
+import { z } from "zod"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import ts from "typescript"
@@ -20,6 +21,12 @@ export function loadLedger(imports) {
   return loadLibrary("../modules/ledger/index", {
     "@/lib/queries": imports["@/lib/queries"],
     "./queries": loadLibrary("../modules/ledger/queries"),
-    "./rules": loadLibrary("../modules/ledger/rules", imports),
+    "./rules": loadLibrary("../modules/ledger/rules", { zod: { z }, ...imports }),
+  })
+}
+
+export function loadPostingAction(domain, imports) {
+  return loadLibrary(`../app/(app)/${domain}/actions`, {
+    ...imports, "@/modules/ledger": loadLedger(imports),
   })
 }

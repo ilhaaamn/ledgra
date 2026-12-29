@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server"
 import { calendarRange, dayRange, type DateRange } from "@/lib/dates"
 import type { Database, Transaction } from "@/lib/supabase/types"
 import type { preparePosting } from "./rules"
-import { getHouseholds, requireLedger } from "@/modules/households/queries"
+import { resolveScope, type FinancialScope } from "@/modules/households/queries"
 import { requireUser } from "@/modules/identity/queries"
 
 type Client = Awaited<ReturnType<typeof requireUser>>["supabase"]
@@ -27,16 +27,16 @@ export function reverseDebtPayment(supabase: Client, args: Functions["reverse_de
 }
 
 export async function getRecentTransactions(
-  limit = 50,
-  range?: DateRange,
-  householdId?: string,
+  limit: number,
+  range: DateRange | undefined,
+  scope: FinancialScope,
   userId?: string,
 ): Promise<Transaction[]> {
   const { supabase } = await requireUser()
-  const ledgers = householdId ? [await requireLedger(householdId)] : await getHouseholds()
+  const ledgers = await resolveScope(scope)
   if (!ledgers.length) return []
-  if (range && !householdId) {
-    const rows = await Promise.all(ledgers.map(h => getRecentTransactions(limit, range, h.id, userId)))
+  if (range && scope.kind === "all") {
+    const rows = await Promise.all(ledgers.map(h => getRecentTransactions(limit, range, { kind: "household", householdId: h.id }, userId)))
     return rows.flat().sort((a,b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at)).slice(0, limit)
   }
   let query = supabase.from("transactions").select("*")

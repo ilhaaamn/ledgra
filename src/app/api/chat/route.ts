@@ -53,9 +53,9 @@ export async function POST(request: Request) {
   if (!ledger) return Response.json({ error: "Check household currency." }, { status: 400 })
   const [viewer, envelopes, allWallets, recentTransactions] = await Promise.all([
     getProfile(),
-    getEnvelopes(householdId),
+    getEnvelopes({ kind: "household", householdId }),
     getWallets(),
-    getRecentTransactions(20, undefined, householdId),
+    getRecentTransactions(20, undefined, { kind: "household", householdId }),
   ])
 
   const profile = {

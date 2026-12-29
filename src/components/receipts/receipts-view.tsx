@@ -4,7 +4,7 @@ import { ReceiptCard } from "@/components/receipts/receipt-card"
 import { ReceiptUploader } from "@/components/receipts/receipt-uploader"
 import { ReceiptsRealtime } from "@/components/receipts/receipts-realtime"
 import { getEnvelopes } from "@/modules/budgeting/queries"
-import { getHouseholds } from "@/modules/households/queries"
+import { getHouseholds, readScope, soleLedger } from "@/modules/households/queries"
 import { getPendingReceipts } from "@/modules/receipts/queries"
 import { getWallets } from "@/modules/wallets/queries"
 import { requireUser } from "@/modules/identity/queries"
@@ -17,13 +17,15 @@ export async function ReceiptsView({
   const { user } = await requireUser()
   const [receipts, envelopes, wallets, households] =
     await Promise.all([
-      getPendingReceipts(householdId),
-      getEnvelopes(),
+      getPendingReceipts(readScope(householdId)),
+      getEnvelopes({ kind: "all" }),
       getWallets(),
       getHouseholds(),
     ])
 
-  const defaultHouseholdId = householdId ?? households[0]?.id ?? ""
+  if (!households.length) return <p>No household receipts yet.</p>
+
+  const defaultHouseholdId = householdId ?? soleLedger(households)?.id ?? ""
 
   const active = receipts.filter((r) => r.status !== "approved")
   const approved = receipts.filter((r) => r.status === "approved")
@@ -39,6 +41,7 @@ export async function ReceiptsView({
       </div>
 
       <ReceiptUploader
+        key={defaultHouseholdId}
         householdId={defaultHouseholdId}
         households={households}
         userId={user.id}

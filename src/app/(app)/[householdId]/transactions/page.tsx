@@ -19,8 +19,8 @@ export default async function HouseholdTransactionsPage({
   const [household, transactions, envelopes, wallets, households, members] =
     await Promise.all([
       getHousehold(householdId),
-      getRecentTransactions(100, undefined, householdId),
-      getEnvelopes(householdId),
+      getRecentTransactions(100, undefined, { kind: "household", householdId }),
+      getEnvelopes({ kind: "household", householdId }),
       getWallets(),
       getHouseholds(),
       getHouseholdMembersWithProfiles(householdId),

@@ -143,6 +143,9 @@ export type Asset = {
 }
 
 export type Debt = {
+  payment_base_minor: number | null
+  payment_base_count: number | null
+  has_payments?: boolean
   currency_code: string | null
   id: string
   user_id: string
@@ -193,7 +196,24 @@ export type Database = {
       debts: TableDef<Debt>
     }
     Views: Record<string, never>
-    Functions: Record<string, never>
+    Functions: {
+      record_debt_payment: {
+        Args: {
+          p_household: string
+          p_debt: string
+          p_request: string
+          p_amount: number
+          p_currency: string
+          p_wallet: string | null
+          p_occurred_at: string
+        }
+        Returns: string
+      }
+      reverse_debt_payment: {
+        Args: { p_debt: string; p_transaction: string }
+        Returns: string
+      }
+    }
     Enums: {
       transaction_type: TransactionType
       transaction_source: TransactionSource

@@ -50,3 +50,12 @@ and profile reads. Permission checks run as signed-in members.
 Each cycle must print `Household permissions passed`. Checks cover allowed
 wallets, denied references and changes, removal, stale sessions and valid
 rejoining without restoring prior shares. See [household permissions](../../docs/household-permissions.md).
+
+## Debt payment checks
+
+Each clean cycle runs [payments.mjs](payments.mjs) with signed-in clients. It
+checks BHD and USD through server actions, Activity and wallet readers,
+concurrent requests, retries, installments, edit restrictions and ordinary
+deletion. A disposable trigger raises an error on the debt update after the
+expense insert or removal. The suite verifies rollback and removes the trigger
+in a finally block. See [payment and recovery rules](../../docs/debt-payments.md).

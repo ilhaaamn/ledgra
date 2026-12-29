@@ -26,13 +26,18 @@ export function DeleteTransactionDialog({
   const [open, setOpen] = useState(false)
   const [pending, startTransition] = useTransition()
 
+  const payment = Boolean(transaction.debt_id)
   const label = transaction.merchant ?? transaction.note ?? "Transaction"
 
   function handleDelete() {
     startTransition(async () => {
       try {
-        await deleteTransaction(transaction.id)
-        toast.success("Transaction deleted")
+        const result = await deleteTransaction(transaction.id, transaction.debt_id)
+        if (!result.ok) {
+          toast.error(result.error)
+          return
+        }
+        toast.success(payment ? "Payment reversed" : "Transaction deleted")
         setOpen(false)
       } catch (e) {
         toast.error(
@@ -47,10 +52,11 @@ export function DeleteTransactionDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Delete “{label}”?</DialogTitle>
+          <DialogTitle>{payment ? "Reverse payment" : "Delete"} “{label}”?</DialogTitle>
           <DialogDescription>
-            This transaction will be removed permanently. This action cannot be
-            undone.
+            {payment
+              ? "Remove this expense and restore the debt balance and installment progress."
+              : "This transaction will be removed permanently. This action cannot be undone."}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -62,7 +68,7 @@ export function DeleteTransactionDialog({
             onClick={handleDelete}
             disabled={pending}
           >
-            {pending ? "Deleting…" : "Delete"}
+            {pending ? "Working…" : payment ? "Reverse payment" : "Delete"}
           </Button>
         </DialogFooter>
       </DialogContent>

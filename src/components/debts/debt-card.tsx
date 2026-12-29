@@ -125,7 +125,7 @@ export function DebtCard({
               <Archive />
               <span className="sr-only">Archive</span>
             </Button>
-            <DeleteDebtDialog
+            {!debt.has_payments && <DeleteDebtDialog
               debt={debt}
               householdId={householdId}
               trigger={
@@ -134,7 +134,7 @@ export function DebtCard({
                   <span className="sr-only">Delete</span>
                 </Button>
               }
-            />
+            />}
           </div>
         </CardAction>}
       </CardHeader>

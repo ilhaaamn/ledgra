@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useRef, useState, useTransition } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
@@ -50,9 +50,9 @@ type Values = z.infer<typeof schema>
 
 function defaultAmountFor(debt: Debt, decimals: number): string {
   if (debt.kind === "installment" && debt.installment_amount_minor)
-    return decimalAmount(debt.installment_amount_minor, decimals)
+    return decimalAmount(Math.min(debt.remaining_minor, debt.installment_amount_minor), decimals)
   if (debt.kind === "flexi" && debt.minimum_payment_minor)
-    return decimalAmount(debt.minimum_payment_minor, decimals)
+    return decimalAmount(Math.min(debt.remaining_minor, debt.minimum_payment_minor), decimals)
   return ""
 }
 
@@ -77,6 +77,9 @@ export function RecordPaymentDialog({
   const [pending, startTransition] = useTransition()
   const step = (10 ** -decimals).toFixed(decimals)
 
+  const saving = useRef(false)
+  const [unconfirmed, setUnconfirmed] = useState(false)
+  const requestKey = `ledgra:payment:${householdId}:${debt.id}`
   const defaultAmount = defaultAmountFor(debt, decimals)
 
   const form = useForm<Values>({
@@ -89,7 +92,9 @@ export function RecordPaymentDialog({
   })
 
   function handleOpenChange(next: boolean) {
+    if (saving.current) return
     if (next) {
+      setUnconfirmed(Boolean(sessionStorage.getItem(requestKey)))
       form.reset({
         amount: defaultAmountFor(debt, decimals),
         walletId: wallets.find(w => w.id === debt.wallet_id)?.id ?? NONE_ID,
@@ -100,6 +105,8 @@ export function RecordPaymentDialog({
   }
 
   function onSubmit(values: Values) {
+    if (saving.current) return
+    saving.current = true
     startTransition(async () => {
       const fd = new FormData()
       fd.set("currency_code", code)
@@ -108,13 +115,27 @@ export function RecordPaymentDialog({
       fd.set("occurred_at", values.occurredAt)
 
       try {
-        await recordDebtPayment(householdId, debt.id, fd)
+        // Keep the same request across lost responses and same-tab reloads.
+        const previous = sessionStorage.getItem(requestKey)
+        const id = previous ?? crypto.randomUUID()
+        sessionStorage.setItem(requestKey, id)
+        fd.set("request_id", id)
+        const result = await recordDebtPayment(householdId, debt.id, fd)
+        if (!result.ok) {
+          // An invalid retry says nothing about an earlier lost response.
+          if (!previous && !result.unknown) sessionStorage.removeItem(requestKey)
+          else setUnconfirmed(true)
+          toast.error(result.error)
+          return
+        }
+        sessionStorage.removeItem(requestKey)
         toast.success("Payment recorded")
         setOpen(false)
-      } catch (e) {
-        toast.error(
-          e instanceof Error ? e.message : "Could not record payment",
-        )
+      } catch {
+        setUnconfirmed(true)
+        toast.error("Payment unconfirmed. Check Activity before retrying.")
+      } finally {
+        saving.current = false
       }
     })
   }
@@ -142,7 +163,7 @@ export function RecordPaymentDialog({
 
         <Form {...form}>
           <form
-            onSubmit={form.handleSubmit(onSubmit)}
+            onSubmit={(event) => form.handleSubmit(onSubmit)(event)}
             className="space-y-4"
           >
             <FormField
@@ -227,9 +248,25 @@ export function RecordPaymentDialog({
               )}
             />
 
+            {unconfirmed && (
+              <div role="status" className="space-y-2 text-sm">
+                <p>Check Activity first. Retry with the original details to confirm the earlier payment.</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => {
+                    sessionStorage.removeItem(requestKey)
+                    setUnconfirmed(false)
+                  }}
+                >
+                  I checked Activity. Start a new payment
+                </Button>
+              </div>
+            )}
             <DialogFooter>
               <Button type="submit" disabled={pending}>
-                {pending ? "Recording…" : "Record payment"}
+                {pending ? "Recording…" : unconfirmed ? "Retry payment" : "Record payment"}
               </Button>
             </DialogFooter>
           </form>

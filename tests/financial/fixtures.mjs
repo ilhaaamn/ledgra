@@ -6,13 +6,20 @@ import { createClient } from "@supabase/supabase-js"
 import ts from "typescript"
 import * as temporal from "@js-temporal/polyfill"
 
-const project = process.argv[2]
-assert.match(project, /^ledgra-financial-[a-f0-9-]{18}$/)
-const { API_URL, ANON_KEY, SERVICE_ROLE_KEY } = JSON.parse(readFileSync(0, "utf8"))
-assert.equal(API_URL, "http://127.0.0.1:55321")
-assert.ok(ANON_KEY)
-const ports = execFileSync("docker", ["port", `supabase_kong_${project}`, "8000/tcp"], { encoding: "utf8" })
-assert.match(ports, /:55321$/m)
+function cliProject() {
+  const project = process.argv[2]
+  assert.match(project, /^ledgra-financial-[a-f0-9-]{18}$/)
+  const { API_URL, ANON_KEY, SERVICE_ROLE_KEY } = JSON.parse(readFileSync(0, "utf8"))
+  assert.equal(API_URL, "http://127.0.0.1:55321")
+  assert.ok(ANON_KEY)
+  const ports = execFileSync("docker", ["port", `supabase_kong_${project}`, "8000/tcp"], { encoding: "utf8" })
+  assert.match(ports, /:55321$/m)
+
+  return { project, API_URL, ANON_KEY, SERVICE_ROLE_KEY }
+}
+
+const demo = process.argv[2] === "--demo" ? await (await import("./demo.mjs")).startDemo() : null
+const { project, API_URL, ANON_KEY, SERVICE_ROLE_KEY } = demo ?? cliProject()
 
 // Execute Ledgra's real readers, replacing only Next's request/session wiring.
 function loadLibrary(name, imports = {}) {
@@ -37,7 +44,7 @@ async function result(query) {
 
 async function signup(name) {
   const db = createClient(API_URL, ANON_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
+    global: demo?.global ?? {}, auth: { persistSession: false, autoRefreshToken: false },
   })
   const { user } = await result(db.auth.signUp({
     email: `${name}@example.com`, password: crypto.randomUUID(),
@@ -68,7 +75,7 @@ function householdActions(actor) {
     "@/lib/queries": { requireUser: () => ({ supabase: actor.db, user: { id: actor.user_id } }) },
     "@/lib/supabase/server": {
       createAdminClient: () => createClient(API_URL, SERVICE_ROLE_KEY, {
-        auth: { persistSession: false, autoRefreshToken: false },
+        global: demo?.global ?? {}, auth: { persistSession: false, autoRefreshToken: false },
       }),
     },
   })
@@ -134,6 +141,18 @@ const expenseB = await post(b, walletB, "expense", 1234, "2026-06-15T12:00:00Z")
 await balances(112655, 4766)
 await post(a, walletA, "expense", 1000, "2026-07-01T00:00:00+03:00")
 await balances(111655, 4766)
+
+if (demo) {
+  await demo.prompt("inspect")
+  const rows = await result(db.from("transactions").select("currency_code,type,amount_minor,occurred_at").order("occurred_at"))
+  assert.equal(rows.length, 5)
+  console.table(rows)
+  console.log("June closing (minor units)", {
+    BHD: 100000 + (await totals(a, june, 25000, 12345)).net,
+    USD: 5000 + (await totals(b, june, 1000, 1234)).net,
+  })
+  await demo.prompt("test")
+}
 
 // Members using different defaults must still agree on each ledger.
 await result(db.from("profiles").update({ default_currency: "USD", currency_decimals: 2, timezone: "UTC" })
@@ -363,3 +382,8 @@ await checkPayments({ a, b, shared, walletA, walletB, privateA, privateDebt,
 const { checkReceipts } = await import("./receipts.mjs")
 await checkReceipts({ a, b, c, shared, walletA, walletB, privateA, own, envelope,
   foreignEnvelope, result, denied, insert, loadLibrary, dates, money, project })
+
+if (demo) {
+  await demo.prompt("reset")
+  demo.close()
+}

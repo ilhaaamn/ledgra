@@ -44,13 +44,7 @@ for cycle in 1 2; do
   echo "Financial fixture cycle $cycle"
   supabase start -x studio,edge-runtime,logflare,vector,realtime,imgproxy,storage-api,mailpit,postgres-meta >/dev/null
   # Fresh local projects may omit Data API privileges. RLS still applies.
-  docker exec -i "supabase_db_$project" psql -U postgres -v ON_ERROR_STOP=1 <<'SQL'
-grant select, insert, update, delete on public.profiles, public.households,
-  public.household_members, public.household_wallets, public.wallets,
-  public.transactions, public.envelopes, public.debts, public.receipts to authenticated;
-grant select, insert on public.households, public.household_members to service_role;
-grant select on public.profiles to service_role;
-SQL
+  docker exec -i "supabase_db_$project" psql -U postgres -v ON_ERROR_STOP=1 < "$root/tests/financial/grants.sql"
   supabase status -o json | TZ=UTC node "$root/tests/financial/fixtures.mjs" "$project" > "result-$cycle"
   cat "result-$cycle"
   if [ "$cycle" = 1 ]; then stop_project; fi

@@ -8,7 +8,7 @@ import { HouseholdSwitcherWrapper } from "@/components/household-switcher-wrappe
 import { MobileFab } from "@/components/mobile-fab"
 import { SidebarFooter } from "@/components/sidebar-footer"
 import { getEnvelopes } from "@/modules/budgeting/queries"
-import { getAllHouseholds, isLedger } from "@/modules/households/queries"
+import { soleLedger, getAllHouseholds, isLedger } from "@/modules/households/queries"
 import { getAllWallets } from "@/modules/wallets/queries"
 import { requireUser } from "@/modules/identity/queries"
 
@@ -19,7 +19,7 @@ export default async function AppLayout({
 }) {
   await requireUser()
   const [envelopes, allWallets, allHouseholds] = await Promise.all([
-    getEnvelopes(),
+    getEnvelopes({ kind: "all" }),
     getAllWallets(),
     getAllHouseholds(),
   ])
@@ -30,7 +30,8 @@ export default async function AppLayout({
     ...allHouseholds.filter(h => !isLedger(h)),
     ...allWallets.filter(w => !w.currency_code),
   ]
-  const code = households[0]?.currency_code ?? ""
+  const destination = soleLedger(households)
+  const code = destination?.currency_code ?? ""
 
   return (
     <div className="flex min-h-dvh md:h-dvh md:overflow-hidden">
@@ -86,23 +87,23 @@ export default async function AppLayout({
 
         <MobileNav />
       </NavigationProvider>
-      <MobileFab
-        householdId={households[0]?.id ?? ""}
-        households={households}
-        envelopes={envelopes}
-        wallets={wallets}
-        decimals={decimalsFor(code)}
-        currencyCode={code}
-      />
-      {households[0]?.id && (
-        <ChatPanel
-          householdId={households[0].id}
-          households={households}
-          envelopes={envelopes}
-          wallets={wallets}
-          decimals={decimalsFor(code)}
-          currencyCode={code}
-        />
+      {households.length > 0 && (
+        <>
+          <MobileFab
+            householdId={destination?.id ?? ""}
+            households={households}
+            envelopes={envelopes}
+            wallets={wallets}
+            decimals={decimalsFor(code)}
+            currencyCode={code}
+          />
+          <ChatPanel
+            householdId={destination?.id ?? ""}
+            households={households}
+            envelopes={envelopes}
+            wallets={wallets}
+          />
+        </>
       )}
     </div>
   )

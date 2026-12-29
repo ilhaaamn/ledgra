@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { Camera, Plus } from "lucide-react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { useParams } from "next/navigation"
 
 import { TransactionDialog } from "@/components/transactions/transaction-dialog"
 import { Button } from "@/components/ui/button"
@@ -28,14 +28,7 @@ export function MobileFab({
   currencyCode,
 }: MobileFabProps) {
   const [open, setOpen] = useState(false)
-  const pathname = usePathname()
-
-  const segments = pathname.split("/").filter(Boolean)
-  const potentialHouseholdId = segments[0]
-  const currentHouseholdId =
-    households.some((h) => h.id === potentialHouseholdId)
-      ? potentialHouseholdId
-      : null
+  const { householdId: currentHouseholdId } = useParams<{ householdId?: string }>()
   const activeHouseholdId = currentHouseholdId ?? householdId
   const scanReceiptHref = currentHouseholdId
     ? `/${currentHouseholdId}/receipts`
@@ -48,6 +41,8 @@ export function MobileFab({
     document.addEventListener("keydown", onKey)
     return () => document.removeEventListener("keydown", onKey)
   }, [])
+
+  if (currentHouseholdId && !households.some(h => h.id === currentHouseholdId)) return null
 
   return (
     <>
@@ -63,6 +58,7 @@ export function MobileFab({
       <div className="fixed left-1/2 -translate-x-1/2 bottom-8 z-50 md:hidden">
         <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 flex flex-col gap-2 items-center">
           <TransactionDialog
+            key={activeHouseholdId}
             householdId={activeHouseholdId}
             households={households}
             envelopes={envelopes}

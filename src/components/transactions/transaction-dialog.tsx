@@ -102,7 +102,7 @@ export function TransactionDialog({
   const step = (10 ** -decimals).toFixed(decimals)
 
   function onSubmit(values: Values) {
-    if (saving.current) return
+    if (saving.current || !households.some(h => h.id === values.household_id)) return
     saving.current = true
     startTransition(async () => {
       const fd = new FormData()
@@ -139,13 +139,16 @@ export function TransactionDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={next => {
+      if (!next) form.reset()
+      setOpen(next)
+    }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Add transaction</DialogTitle>
           <DialogDescription>
-            Record a manual income or expense in {currencyCode}.
+            {currencyCode ? `Record a manual income or expense in ${currencyCode}.` : "Choose a household to set the currency and date."}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -180,11 +183,12 @@ export function TransactionDialog({
                 name="amount"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Amount ({currencyCode})</FormLabel>
+                    <FormLabel>Amount{currencyCode && ` (${currencyCode})`}</FormLabel>
                     <FormControl>
                       <Input
                         type="number"
                         inputMode="decimal"
+                        disabled={!selectedId}
                         step={step}
                         placeholder="0.00"
                         {...field}
@@ -226,7 +230,7 @@ export function TransactionDialog({
                   }} value={field.value}>
                     <FormControl>
                       <SelectTrigger className="w-full">
-                        <SelectValue />
+                        <SelectValue placeholder="Select a household" />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
@@ -330,7 +334,7 @@ export function TransactionDialog({
             />
 
             <DialogFooter>
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" disabled={pending || !selectedId}>
                 {pending ? "Saving…" : "Save transaction"}
               </Button>
             </DialogFooter>

@@ -122,7 +122,7 @@ export function ReceiptUploader({
   }
 
   async function handleUpload() {
-    if (photos.length === 0) return
+    if (!photos.length || !households.some(h => h.id === selectedHouseholdId)) return
     setBusy(true)
     const supabase = createClient()
     const uploaded: string[] = []
@@ -141,6 +141,7 @@ export function ReceiptUploader({
       toast.success("Receipt uploaded. Extracting details…")
       router.refresh()
       setPhotos([])
+      setSelectedHouseholdId(householdId)
     } catch (err) {
       if (uploaded.length > 0) {
         await supabase.storage.from("receipts").remove(uploaded)
@@ -164,7 +165,7 @@ export function ReceiptUploader({
       <CardContent className="grid gap-3">
         <div className="grid gap-2">
           <label className="text-sm font-medium">Household</label>
-          <Select value={selectedHouseholdId} onValueChange={setSelectedHouseholdId}>
+          <Select disabled={busy} value={selectedHouseholdId} onValueChange={setSelectedHouseholdId}>
             <SelectTrigger className="w-full">
               <SelectValue placeholder="Select a household" />
             </SelectTrigger>
@@ -231,7 +232,7 @@ export function ReceiptUploader({
         )}
 
         {photos.length > 0 && (
-          <Button type="button" disabled={busy} onClick={handleUpload}>
+          <Button type="button" disabled={busy || !selectedHouseholdId} onClick={handleUpload}>
             {busy ? <Loader2 className="size-4 animate-spin" /> : null}
             {busy ? "Uploading…" : `Upload receipt (${photos.length} photo${photos.length !== 1 ? "s" : ""})`}
           </Button>

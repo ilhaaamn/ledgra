@@ -77,6 +77,19 @@ b.household_id = created.householdId
 const shared = await signup("shared")
 const { db } = shared
 await result(db.from("households").delete().eq("id", shared.household_id))
+const all = { kind: "all" }
+const selected = householdId => ({ kind: "household", householdId })
+const scopedReaders = readers => [
+  scope => readers.getRecentTransactions(100, undefined, scope),
+  scope => readers.getEnvelopes(scope),
+  scope => readers.getEnvelopesWithSpend(undefined, scope),
+  scope => readers.getDebts(scope),
+  scope => readers.getPendingReceipts(scope),
+]
+for (const read of scopedReaders(shared.readers)) {
+  assert.deepEqual(await read(all), [])
+  await assert.rejects(read(selected(a.household_id)))
+}
 await join(shared, a)
 await join(shared, b)
 assert.equal((await result(db.from("households").select())).length, 2)
@@ -222,7 +235,7 @@ for (const [actor, wallet, currency, amount, minor] of [
   assert.equal(await balance(), before)
   form.set("wallet_id", input.walletId)
   assert.ok((await createTransaction(form)).ok)
-  const matches = async scope => (await actor.readers.getRecentTransactions(50, undefined, scope))
+  const matches = async scope => (await actor.readers.getRecentTransactions(50, undefined, scope === undefined ? all : selected(scope)))
     .filter(row => row.merchant === "Confirmed proposal")
   const rows = await matches(actor.household_id)
   assert.equal(rows.length, 1)
@@ -234,8 +247,18 @@ for (const [actor, wallet, currency, amount, minor] of [
   assert.ok((await deleteTransaction(rows[0].id)).ok)
   assert.equal(await balance(), before)
 }
+for (const read of scopedReaders(shared.readers)) {
+  const rows = await read(all)
+  for (const id of [a.household_id, b.household_id]) {
+    assert.deepEqual((await read(selected(id))).map(row => row.id),
+      rows.filter(row => row.household_id === id).map(row => row.id))
+  }
+  await assert.rejects(read(selected("")))
+}
+for (const read of scopedReaders(b.readers)) await assert.rejects(read(selected(a.household_id)))
+console.log("Empty, all, selected and unauthorized household scopes passed")
 const spending = chat.querySpendingTool(household_id, 3, "BHD", "Asia/Bahrain")
-const recent = (member) => shared.readers.getRecentTransactions(2, june, undefined, member)
+const recent = (member) => shared.readers.getRecentTransactions(2, june, all, member)
 assert.deepEqual((await recent()).map(t => t.id), [expenseA.id, expenseB.id])
 assert.deepEqual((await recent(b.user_id)).map(t => t.amount_minor), [1234, 1000])
 assert.deepEqual(await recent(shared.user_id), [])
@@ -292,7 +315,7 @@ async function totals(actor, range, income, expense) {
   assert.deepEqual(observed, await actor.readers.getMonthlyTotals(range, actor.household_id))
   assert.deepEqual(observed, { income, expense, net: income - expense })
   if (actor === a) {
-    const envelopes = await shared.readers.getEnvelopesWithSpend(range, household_id)
+    const envelopes = await shared.readers.getEnvelopesWithSpend(range, selected(household_id))
     assert.deepEqual(envelopes.map(e => [e.id, e.spent_minor]), [[envelope.id, expense]])
   }
   return observed
@@ -384,7 +407,7 @@ const valid = {
 const write = fields => db.from("transactions").insert({ ...valid, ...fields }).select().single()
 const posted = await result(write({}))
 for (const wallet_id of [own.id, null]) await result(write({ wallet_id }))
-const activity = await shared.readers.getRecentTransactions(50, undefined, household_id)
+const activity = await shared.readers.getRecentTransactions(50, undefined, selected(household_id))
 assert.equal(activity.filter(t => t.id === posted.id && t.user_id === shared.user_id).length, 1)
 async function snapshot() {
   return Promise.all([
@@ -451,6 +474,7 @@ await denied(db.from("household_members").insert({ household_id, user_id: shared
 assert.deepEqual(await result(db.from("transactions").select().eq("household_id", household_id)), [])
 assert.deepEqual(await result(a.db.from("wallets").select().eq("id", own.id)), [])
 assert.deepEqual(await snapshot(), before)
+for (const read of scopedReaders(shared.readers)) await assert.rejects(read(selected(household_id)))
 await join(shared, a)
 assert.deepEqual(await result(a.db.from("wallets").select().eq("id", own.id)), [])
 await result(write({}))

@@ -12,7 +12,7 @@ import {
 import { decimalsFor, formatMoney, groupByCurrency } from "@/lib/money"
 import { getDebts } from "@/modules/debts/queries"
 import { getEnvelopes } from "@/modules/budgeting/queries"
-import { getHouseholds } from "@/modules/households/queries"
+import { getHouseholds, readScope, soleLedger } from "@/modules/households/queries"
 import { getWallets } from "@/modules/wallets/queries"
 import type { Debt, DebtKind } from "@/lib/supabase/types"
 
@@ -42,20 +42,21 @@ export default async function DebtsPage({
   const selectedHouseholdId = routeHouseholdId ?? householdParam ?? undefined
 
   const [debts, envelopes, walletsResult, households] = await Promise.all([
-    getDebts(selectedHouseholdId),
-    getEnvelopes(selectedHouseholdId),
+    getDebts(readScope(selectedHouseholdId)),
+    getEnvelopes(readScope(selectedHouseholdId)),
     getWallets(),
     getHouseholds(),
   ])
 
-  const defaultHouseholdId = households[0]?.id ?? ""
-  const effectiveHouseholdId = selectedHouseholdId ?? defaultHouseholdId
 
-  const ledger = households.find(h => h.id === (selectedHouseholdId ?? defaultHouseholdId))
-  if (!ledger) return <p>Select a household with a verified currency.</p>
-  const code = ledger.currency_code
+  const ledger = selectedHouseholdId === undefined
+    ? soleLedger(households)
+    : households.find(h => h.id === selectedHouseholdId)
+  if (!households.length || (selectedHouseholdId !== undefined && !ledger)) return <p>Select a household with a verified currency.</p>
+  const code = ledger?.currency_code ?? ""
   const decimals = decimalsFor(code)
-  const ccWallets = walletsResult.filter((w) => w.kind === "credit_card" && canUseWallet(w, effectiveHouseholdId, code))
+  const ccWallets = ledger ? walletsResult.filter(w =>
+    w.kind === "credit_card" && canUseWallet(w, ledger.id, ledger.currency_code)) : []
 
 
   return (
@@ -76,19 +77,20 @@ export default async function DebtsPage({
               selected={householdParam ?? null}
             />
           )}
-          <DebtDialog
+          {ledger ? <DebtDialog
+            key={ledger.id}
             mode="create"
             decimals={decimals}
             currencyCode={code}
             envelopes={envelopes}
             wallets={ccWallets}
-            householdId={effectiveHouseholdId}
+            householdId={ledger.id}
             trigger={
               <Button size="lg">
                 <Plus /> New debt
               </Button>
             }
-          />
+          /> : <p>Select a household to create a debt.</p>}
         </div>
       </div>
 
@@ -105,19 +107,20 @@ export default async function DebtsPage({
                 you owe to someone.
               </p>
             </div>
-            <DebtDialog
+            {ledger ? <DebtDialog
+              key={ledger.id}
               mode="create"
               decimals={decimals}
               currencyCode={code}
               envelopes={envelopes}
               wallets={ccWallets}
-              householdId={effectiveHouseholdId}
+              householdId={ledger.id}
               trigger={
                 <Button size="lg" className="mt-1">
                   <Plus /> Create your first debt
                 </Button>
               }
-            />
+            /> : <p>Select a household to create a debt.</p>}
           </CardContent>
         </Card>
       ) : (

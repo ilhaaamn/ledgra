@@ -1,34 +1,14 @@
 import { dayRange, monthRange, type DateRange } from "@/lib/dates"
 import type { Envelope, Transaction } from "@/lib/supabase/types"
-import { getHouseholds, requireLedger } from "@/modules/households/queries"
+import { resolveScope, type FinancialScope } from "@/modules/households/queries"
 import { requireUser } from "@/modules/identity/queries"
 
 export type EnvelopeSpend = Envelope & { spent_minor: number }
 
-export async function getEnvelopes(householdId?: string): Promise<Envelope[]> {
-  const { supabase, user } = await requireUser()
-
-  if (householdId) {
-    const { data, error: dataError } = await supabase
-      .from("envelopes")
-      .select("*")
-      .not("currency_code", "is", null)
-      .eq("household_id", householdId)
-      .is("archived_at", null)
-      .order("created_at", { ascending: true })
-    if (dataError) throw new Error("Could not load data.")
-    return (data ?? []) as Envelope[]
-  }
-
-  const { data: memberData, error: memberDataError } = await supabase
-    .from("household_members")
-    .select("household_id")
-    .eq("user_id", user.id)
-  if (memberDataError) throw new Error("Could not load data.")
-
-  if (!memberData?.length) return []
-
-  const householdIds = memberData.map((m) => m.household_id)
+export async function getEnvelopes(scope: FinancialScope): Promise<Envelope[]> {
+  const householdIds = (await resolveScope(scope)).map(h => h.id)
+  if (!householdIds.length) return []
+  const { supabase } = await requireUser()
   const { data, error: dataError } = await supabase
     .from("envelopes")
     .select("*")
@@ -42,16 +22,16 @@ export async function getEnvelopes(householdId?: string): Promise<Envelope[]> {
 }
 
 export async function getEnvelopesWithSpend(
-  range?: DateRange,
-  householdId?: string,
+  range: DateRange | undefined,
+  scope: FinancialScope,
   userId?: string,
 ): Promise<EnvelopeSpend[]> {
-  if (!householdId) {
-    const households = await getHouseholds()
+  if (scope.kind === "all") {
+    const households = await resolveScope(scope)
     return (await Promise.all(households.map(h =>
-      getEnvelopesWithSpend(range, h.id, userId)))).flat()
+      getEnvelopesWithSpend(range, { kind: "household", householdId: h.id }, userId)))).flat()
   }
-  const { reporting_timezone: zone } = await requireLedger(householdId)
+  const [{ id: householdId, reporting_timezone: zone }] = await resolveScope(scope)
   const { supabase } = await requireUser()
   const { start, end } = range ? dayRange(range, zone) : monthRange(new Date(), zone)
   const envelopeQuery = supabase.from("envelopes").select("*")

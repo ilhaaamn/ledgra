@@ -15,7 +15,7 @@ import {
 import { Progress } from "@/components/ui/progress"
 import { decimalsFor, formatMoney, groupByCurrency } from "@/lib/money"
 import { getEnvelopesWithSpend, type EnvelopeSpend } from "@/modules/budgeting/queries"
-import { getHouseholds } from "@/modules/households/queries"
+import { getHouseholds, readScope, soleLedger } from "@/modules/households/queries"
 import type { EnvelopeMainCategory, Household } from "@/lib/supabase/types"
 import { cn } from "@/lib/utils"
 
@@ -46,17 +46,18 @@ export default async function EnvelopesPage({
   const selectedHouseholdId = routeHouseholdId ?? householdParam ?? undefined
 
   const households = await getHouseholds()
-  const defaultHouseholdId = households[0]?.id ?? ""
 
   const householdMap = new Map<string, Household>(
     households.map((h) => [h.id, h]),
   )
   const showHouseholdBadge = !selectedHouseholdId && households.length > 1
 
-  const ledger = households.find(h => h.id === (selectedHouseholdId ?? defaultHouseholdId))
-  if (!ledger) return <p>Select a household with a verified currency.</p>
-  const envelopes = await getEnvelopesWithSpend(undefined, selectedHouseholdId)
-  const code = ledger.currency_code
+  const ledger = selectedHouseholdId === undefined
+    ? soleLedger(households)
+    : households.find(h => h.id === selectedHouseholdId)
+  if (!households.length || (selectedHouseholdId !== undefined && !ledger)) return <p>Select a household with a verified currency.</p>
+  const envelopes = await getEnvelopesWithSpend(undefined, readScope(selectedHouseholdId))
+  const code = ledger?.currency_code ?? ""
   const decimals = decimalsFor(code)
 
   return (
@@ -72,8 +73,9 @@ export default async function EnvelopesPage({
           {!routeHouseholdId && households.length > 0 && (
             <HouseholdFilter households={households} selected={householdParam ?? null} />
           )}
-          <EnvelopeDialog
-            householdId={selectedHouseholdId ?? defaultHouseholdId}
+          {ledger ? <EnvelopeDialog
+            key={ledger.id}
+            householdId={ledger.id}
             households={households}
             mode="create"
             decimals={decimals}
@@ -83,7 +85,7 @@ export default async function EnvelopesPage({
                 <Plus /> New envelope
               </Button>
             }
-          />
+          /> : <p>Select a household to create an envelope.</p>}
         </div>
       </div>
 
@@ -99,8 +101,9 @@ export default async function EnvelopesPage({
                 Create envelopes to set monthly spending limits per category.
               </p>
             </div>
-            <EnvelopeDialog
-              householdId={selectedHouseholdId ?? defaultHouseholdId}
+            {ledger ? <EnvelopeDialog
+              key={ledger.id}
+              householdId={ledger.id}
               households={households}
               mode="create"
               decimals={decimals}
@@ -110,7 +113,7 @@ export default async function EnvelopesPage({
                   <Plus /> Create your first envelope
                 </Button>
               }
-            />
+            /> : <p>Select a household to create an envelope.</p>}
           </CardContent>
         </Card>
       ) : (

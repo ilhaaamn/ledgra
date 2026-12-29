@@ -19,7 +19,8 @@ export async function getAllHouseholds(): Promise<Household[]> {
     .order("created_at", { ascending: true })
   if (householdsError) throw new Error("Could not load data.")
 
-  return (households ?? []) as Household[]
+  if (households?.length !== householdIds.length) throw new Error("Could not load data.")
+  return households as Household[]
 }
 
 export type Ledger = Household & { currency_code: string; reporting_timezone: string }
@@ -32,6 +33,24 @@ export async function getHouseholds() {
   return (await getAllHouseholds()).filter(isLedger)
 }
 
+export type FinancialScope =
+  | { kind: "all" }
+  | { kind: "household"; householdId: string }
+
+export function readScope(id: string | undefined): FinancialScope {
+  return id === undefined ? { kind: "all" } : { kind: "household", householdId: id }
+}
+
+export function soleLedger(ledgers: Ledger[]) {
+  return ledgers.length === 1 ? ledgers[0] : undefined
+}
+
+export async function resolveScope(scope: FinancialScope): Promise<Ledger[]> {
+  if (scope.kind === "all") return getHouseholds()
+  if (scope.kind !== "household") throw new Error("Invalid financial scope.")
+  return [await requireLedger(scope.householdId)]
+}
+
 export async function requireLedger(id: string) {
   const ledger = await getHousehold(id)
   if (!ledger) throw new Error("Household currency and timezone must be verified.")
@@ -39,6 +58,7 @@ export async function requireLedger(id: string) {
 }
 
 export async function getHousehold(householdId: string): Promise<Ledger | null> {
+  if (typeof householdId !== "string" || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(householdId)) return null
   const { supabase } = await requireUser()
   const { data, error: dataError } = await supabase
     .from("households")

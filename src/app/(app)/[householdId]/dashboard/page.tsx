@@ -42,10 +42,10 @@ export default async function HouseholdDashboardPage({
   const [totals, envelopes, trend, recent, allEnvelopes, wallets, members] =
     await Promise.all([
       getMonthlyTotals(range, householdId, userId),
-      getEnvelopesWithSpend(range, householdId, userId),
+      getEnvelopesWithSpend(range, { kind: "household", householdId }, userId),
       getTrend(range, householdId, userId),
-      getRecentTransactions(6, range, householdId, userId),
-      getEnvelopes(householdId),
+      getRecentTransactions(6, range, { kind: "household", householdId }, userId),
+      getEnvelopes({ kind: "household", householdId }),
       getWallets(),
       getHouseholdMembersWithProfiles(householdId),
     ])

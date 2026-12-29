@@ -8,10 +8,10 @@ Next.js pages load data through [server queries](../src/modules/). Client dialog
 
 | Entry point | Scope read | Destination for new records |
 | --- | --- | --- |
-| [Global Activity](../src/app/%28app%29/transactions/page.tsx) | `getRecentTransactions(100)` across accessible households | The dialog defaults to the first household and submits a single household ID. |
-| [Household Activity](../src/app/%28app%29/%5BhouseholdId%5D/transactions/page.tsx) | `getRecentTransactions(100, undefined, householdId)` for the route household | The route sets the dialog default. If you change households, look for the row in the destination household or global Activity. |
-| [Receipts](../src/components/receipts/receipts-view.tsx) | Optional household filter on the review queue | Upload uses the selected household. Review uses each receipt’s own household. |
-| [Chat](../src/components/chat/chat-panel.tsx) | Route household or first available household | The panel passes one active household to the conversation. |
+| [Global Activity](../src/app/%28app%29/transactions/page.tsx) | `getRecentTransactions(100, undefined, { kind: "all" })` across accessible households | Choose a destination when more than one verified household is available. Filtering Activity does not select a destination. |
+| [Household Activity](../src/app/%28app%29/%5BhouseholdId%5D/transactions/page.tsx) | `getRecentTransactions(100, undefined, { kind: "household", householdId })` for the route household | The route sets the dialog default. If you change households, look for the row in the destination household or global Activity. |
+| [Receipts](../src/components/receipts/receipts-view.tsx) | All accessible ledgers or the selected household | Upload uses the selected household. Review uses each receipt’s own household. |
+| [Chat](../src/components/chat/chat-panel.tsx) | Route household, sole ledger or explicit choice | Changing households starts a separate conversation and clears pending confirmation. |
 
 Activity orders dated entries by `occurred_at` descending and excludes rows with no currency. The limit applies before [client filtering](../src/components/transactions/activity-filters.tsx). An old entry can fall outside the list. Check the household and date before inferring that a save failed. Each row keeps its own currency. See [financial rules](financial-rules.md) for reporting zones and amounts.
 

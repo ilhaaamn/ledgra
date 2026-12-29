@@ -22,7 +22,7 @@ import { Progress } from "@/components/ui/progress"
 import { dateKey, parseDateRange, rangeLabel } from "@/lib/dates"
 import { decimalsFor, formatMoney, groupByCurrency } from "@/lib/money"
 import { getEnvelopes, getEnvelopesWithSpend } from "@/modules/budgeting/queries"
-import { getHouseholds, type Ledger } from "@/modules/households/queries"
+import { getHouseholds, readScope, soleLedger, type Ledger } from "@/modules/households/queries"
 import { getMonthlyTotals, getTrend } from "@/modules/reporting/queries"
 import { getRecentTransactions } from "@/modules/ledger/queries"
 import { getWallets } from "@/modules/wallets/queries"
@@ -37,13 +37,14 @@ export default async function DashboardPage({
   const { from, to, household } = await searchParams
   const { user } = await requireUser()
   const [households, allEnvelopes, wallets] = await Promise.all([
-    getHouseholds(), getEnvelopes(household), getWallets(),
+    getHouseholds(), getEnvelopes(readScope(household)), getWallets(),
   ])
-  const selected = households.filter(h => !household || h.id === household)
-  const defaultHouseholdId = selected[0]?.id
-  const code = selected[0]?.currency_code ?? ""
+  const selected = households.filter(h => household === undefined || h.id === household)
+  const destination = soleLedger(selected)
+  const defaultHouseholdId = destination?.id ?? ""
+  const code = destination?.currency_code ?? ""
   const decimals = decimalsFor(code)
-  const range = parseDateRange(from, to, selected[0]?.reporting_timezone)
+  const range = parseDateRange(from, to, destination?.reporting_timezone)
   return (
     <div className="mx-auto grid max-w-6xl gap-6">
       <RealtimeRefresh userId={user.id} />
@@ -57,10 +58,11 @@ export default async function DashboardPage({
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <HouseholdFilter households={households} selected={household ?? null} />
-          <DateRangePicker key={rangeLabel(range)} selected={{ from: dateKey(range.from), to: dateKey(range.to) }} zone={selected[0]?.reporting_timezone} />
-          {defaultHouseholdId && <TransactionDialog
+          <DateRangePicker key={rangeLabel(range)} selected={{ from: dateKey(range.from), to: dateKey(range.to) }} zone={destination?.reporting_timezone} />
+          {selected.length > 0 && <TransactionDialog
+            key={defaultHouseholdId}
             householdId={defaultHouseholdId}
-            households={households}
+            households={selected}
             envelopes={allEnvelopes}
             wallets={wallets}
             decimals={decimals}
@@ -95,8 +97,8 @@ async function CurrencyReport({ ledgers, from, to }: {
   const reports = await Promise.all(ledgers.map(async h => {
     const range = parseDateRange(from, to, h.reporting_timezone)
     const [totals, envelopes, trend, recent] = await Promise.all([
-      getMonthlyTotals(range, h.id), getEnvelopesWithSpend(range, h.id),
-      getTrend(range, h.id), getRecentTransactions(6, range, h.id),
+      getMonthlyTotals(range, h.id), getEnvelopesWithSpend(range, { kind: "household", householdId: h.id }),
+      getTrend(range, h.id), getRecentTransactions(6, range, { kind: "household", householdId: h.id }),
     ])
     return { totals, envelopes, trend, recent }
   }))

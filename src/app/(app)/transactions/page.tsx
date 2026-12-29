@@ -5,7 +5,7 @@ import { ActivityFilters } from "@/components/transactions/activity-filters"
 import { TransactionDialogButton } from "@/components/transactions/transaction-dialog"
 import { TransactionSheetOpener } from "@/components/transactions/transaction-sheet-opener"
 import { getEnvelopes } from "@/modules/budgeting/queries"
-import { getHouseholds } from "@/modules/households/queries"
+import { soleLedger, getHouseholds } from "@/modules/households/queries"
 import { getRecentTransactions } from "@/modules/ledger/queries"
 import { getWallets } from "@/modules/wallets/queries"
 
@@ -16,13 +16,15 @@ export default async function TransactionsPage({
 }) {
   const [transactions, envelopes, wallets, households] =
     await Promise.all([
-      getRecentTransactions(100),
-      getEnvelopes(),
+      getRecentTransactions(100, undefined, { kind: "all" }),
+      getEnvelopes({ kind: "all" }),
       getWallets(),
       getHouseholds(),
     ])
 
-  const defaultHouseholdId = households[0]?.id ?? ""
+  if (!households.length) return <p>No household activity yet.</p>
+
+  const defaultHouseholdId = soleLedger(households)?.id ?? ""
 
   const envelopeMap = new Map(envelopes.map((e) => [e.id, e.name]))
   const walletMap = new Map(wallets.map((w) => [w.id, w.name]))

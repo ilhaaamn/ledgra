@@ -200,7 +200,7 @@ export function HouseholdSwitcher({
               </Avatar>
             )}
             <span className="truncate text-sm font-semibold">
-              {isPersonal ? "Personal" : current?.name ?? "Select household"}
+              {isPersonal ? "All finances" : current?.name ?? "Select household"}
             </span>
             <ChevronsUpDown className="ml-auto size-3.5 shrink-0 opacity-50" />
           </Button>

@@ -119,7 +119,7 @@ export function getBudgetStatusTool(
     description: "Get current budget/envelope status showing spent vs limit",
     inputSchema: z.object({}),
     execute: async () => {
-      const envelopesWithSpend = await getEnvelopesWithSpend(undefined, householdId)
+      const envelopesWithSpend = await getEnvelopesWithSpend(undefined, { kind: "household", householdId })
 
       const budgets = envelopesWithSpend.map((e) => ({
         name: e.name,

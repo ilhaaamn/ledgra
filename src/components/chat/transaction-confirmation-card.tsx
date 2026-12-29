@@ -128,7 +128,7 @@ export function TransactionConfirmationCard({
   }
   const formattedAmount = displayAmount()
 
-  const transactionDate = entryDay(data.occurredAt, households[0])
+  const transactionDate = entryDay(data.occurredAt, households.find(h => h.id === householdId))
 
   function handleConfirm(customData?: TransactionData & { householdId?: string }) {
     if (saving.current) return
@@ -140,7 +140,7 @@ export function TransactionConfirmationCard({
       fd.set("type", entry.type)
       fd.set("amount", String(entry.amount))
       fd.set("merchant", entry.merchant ?? "")
-      fd.set("household_id", customData?.householdId ?? householdId)
+      fd.set("household_id", householdId)
       fd.set("envelope_id", entry.envelopeId ?? "")
       fd.set("wallet_id", entry.walletId ?? "")
       fd.set("occurred_at", entry.occurredAt ?? "")
@@ -302,7 +302,7 @@ function EditTransactionDialog({
       household_id: householdId,
       envelope_id: data.envelopeId ?? NONE_ENVELOPE,
       wallet_id: data.walletId ?? NONE_WALLET,
-      occurred_at: entryDay(data.occurredAt, households[0]),
+      occurred_at: entryDay(data.occurredAt, households.find(h => h.id === householdId)),
       note: data.note ?? "",
     },
   })

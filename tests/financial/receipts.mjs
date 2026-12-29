@@ -74,7 +74,7 @@ export async function checkReceipts({ a, b, c, shared, walletA, walletB, private
     assert.ok((await a.db.from("receipts").update({ status: state }).eq("id", receipt.id)).error)
   }
   assert.equal(await status(), "approved")
-  assert.equal((await a.readers.getRecentTransactions(100, undefined, h)).filter(t => first.includes(t.id)).length, 3)
+  assert.equal((await a.readers.getRecentTransactions(100, undefined, { kind: "household", householdId: h })).filter(t => first.includes(t.id)).length, 3)
 
   // Reproduce processor writes as service_role (temporary grants rolled back).
   sql(`begin;

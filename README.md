@@ -4,10 +4,26 @@ Ledgra helps households track income, expenses and debt, see wallet balances and
 
 ## Run locally
 
-Use Node.js 22.6+, pnpm 10, Docker with a running engine and Supabase CLI 2.109.1 (the version used by the financial fixtures). From the checkout root, install dependencies and start a local dashboard stack. The first run downloads images and applies [migrations](supabase/migrations) to a new database.
+Use Node.js 22.6+ and pnpm 10. Run `pnpm install --frozen-lockfile` at the checkout root. Choose **one** Supabase setup below. Keep `.env.local` at the repository root and out of Git. Restart Next.js after changing it.
+
+### Existing Supabase Cloud development project
+
+Use an approved project that already has Ledgra’s schema and a verified test account. Set just these two values in `.env.local` using the project’s public client configuration.
+
+```dotenv
+NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<public-anon-key>
+```
+
+Run `pnpm dev`, open [Sign in](http://localhost:3000/login) and enter the test account credentials in the password form. Choose **Sign in** and reload `/dashboard`. The **Dashboard** heading should remain visible.
+
+This check needs no Docker, Supabase CLI, service-role key or AI provider. The project may also serve the live app. Leave records, migrations and settings untouched. If access or email confirmation blocks sign-in, ask the project owner for access.
+
+### Disposable local Supabase
+
+Start Docker and use Supabase CLI 2.109.1 (the version used by the financial fixtures). The first run downloads images and applies [migrations](supabase/migrations) to a new local database.
 
 ```sh
-pnpm install --frozen-lockfile
 supabase start -x studio,edge-runtime,logflare,vector,realtime,imgproxy,storage-api,mailpit,postgres-meta
 supabase status -o env
 ```
@@ -26,7 +42,7 @@ Run `pnpm dev` and open [Ledgra](http://localhost:3000). Enter a test email and 
 
 Stop Next.js with Ctrl+C and the local stack with `supabase stop`. To rebuild a **disposable** running database from migrations, use `supabase db reset --local`. This erases local data.
 
-## Optional services
+## Optional services for the local stack
 
 For automatic live updates, local mail, storage and Edge Functions, stop the reduced stack and run `supabase start` without exclusions. Use synthetic data only. Enabling AI sends data to external providers.
 

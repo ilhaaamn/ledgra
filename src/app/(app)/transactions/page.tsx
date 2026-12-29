@@ -4,12 +4,10 @@ import { Suspense } from "react"
 import { ActivityFilters } from "@/components/transactions/activity-filters"
 import { TransactionDialogButton } from "@/components/transactions/transaction-dialog"
 import { TransactionSheetOpener } from "@/components/transactions/transaction-sheet-opener"
-import {
-  getEnvelopes,
-  getHouseholds,
-  getRecentTransactions,
-  getWallets,
-} from "@/lib/queries"
+import { getEnvelopes } from "@/modules/budgeting/queries"
+import { getHouseholds } from "@/modules/households/queries"
+import { getRecentTransactions } from "@/modules/ledger/queries"
+import { getWallets } from "@/modules/wallets/queries"
 
 export default async function TransactionsPage({
   searchParams,

@@ -17,10 +17,22 @@ export function loadLibrary(name, imports = {}) {
   return exports
 }
 
+export function loadReaders(imports) {
+  const modules = {}
+  const readers = {}
+  for (const domain of ["identity", "households", "ledger", "wallets", "budgeting", "debts", "receipts", "reporting"]) {
+    const path = `modules/${domain}/queries`
+    const queries = loadLibrary("../" + path, { ...imports, ...modules })
+    modules["@/" + path] = queries
+    Object.assign(readers, queries)
+  }
+  return { modules, readers }
+}
+
 export function loadLedger(imports) {
   return loadLibrary("../modules/ledger/index", {
-    "@/lib/queries": imports["@/lib/queries"],
-    "./queries": loadLibrary("../modules/ledger/queries"),
+    ...imports,
+    "./queries": imports["@/modules/ledger/queries"] ?? loadLibrary("../modules/ledger/queries", imports),
     "./rules": loadLibrary("../modules/ledger/rules", { zod: { z }, ...imports }),
   })
 }

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 
 import { decimalsFor, parseAmountToMinor } from "@/lib/money"
-import { getProfile, requireUser } from "@/lib/queries"
+import { getProfile, requireUser } from "@/modules/identity/queries"
 import type { WalletKind } from "@/lib/supabase/types"
 
 const ALLOWED_COLORS = ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"]

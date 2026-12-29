@@ -1,9 +1,11 @@
 import { tool } from "ai"
 import { z } from "zod"
 
-import { createClient } from "@/lib/supabase/server"
-import { calendarRange, parseDateRange } from "@/lib/dates"
-import { getHouseholds, getMonthlyTotals, getEnvelopesWithSpend } from "@/lib/queries"
+import { getSpendingTransactions } from "@/modules/ledger/queries"
+import { parseDateRange } from "@/lib/dates"
+import { getHouseholds } from "@/modules/households/queries"
+import { getMonthlyTotals } from "@/modules/reporting/queries"
+import { getEnvelopesWithSpend } from "@/modules/budgeting/queries"
 import { formatMoney, groupByCurrency, parseAmountToMinor, decimalsFor } from "@/lib/money"
 
 export function createTransactionTool(code: string) {
@@ -71,29 +73,12 @@ export function querySpendingTool(
         }))
         return { success: true, summaries }
       }
-      const supabase = await createClient()
-
-      let query = supabase
-        .from("transactions")
-        .select("id, type, amount_minor, merchant, note, occurred_at, envelope_id")
-        .eq("household_id", householdId)
-        .eq("currency_code", currencyCode)
-        .order("occurred_at", { ascending: false })
-        .limit(limit || 50)
-
-      if (dateRange) {
-        const { start, end } = calendarRange(dateRange.from, dateRange.to, zone)
-        query = query.gte("occurred_at", start).lt("occurred_at", end)
-      }
-
-      if (envelopeId) {
-        query = query.eq("envelope_id", envelopeId)
-      }
-
-      const { data: transactions, error } = await query
+      const { data: transactions, error } = await getSpendingTransactions({
+        householdId, currencyCode, zone, dateRange, envelopeId, limit,
+      })
 
       if (error) {
-        return { success: false, error: error.message }
+        return { success: false, error: "Could not load data." }
       }
 
       const totalExpense = transactions

@@ -41,7 +41,7 @@ export async function checkPayments({ a, b, shared, walletA, walletB, privateA, 
   for (const [actor, wallet, factor] of [[a, walletA, 1000], [b, walletB, 100]]) {
     const paths = []
     const imports = {
-      "@/lib/dates": dates, "@/lib/money": money, "@/lib/queries": actor.readers,
+      "@/lib/dates": dates, "@/lib/money": money, ...actor.modules,
       "next/cache": { revalidatePath: path => paths.push(path) },
     }
     const { recordDebtPayment } = loadPostingAction("debts", imports)

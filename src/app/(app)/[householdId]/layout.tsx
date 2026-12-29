@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation"
 
-import { getHousehold, requireUser } from "@/lib/queries"
+import { getHousehold } from "@/modules/households/queries"
+import { requireUser } from "@/modules/identity/queries"
 
 export default async function HouseholdLayout({
   children,

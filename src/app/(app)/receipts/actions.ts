@@ -3,7 +3,8 @@
 import { postingRules, postReceipt } from "@/modules/ledger"
 import { revalidatePath } from "next/cache"
 
-import { requireLedger, requireUser } from "@/lib/queries"
+import { requireLedger } from "@/modules/households/queries"
+import { requireUser } from "@/modules/identity/queries"
 
 export async function registerReceipt(householdId: string, storagePaths: string[]) {
   const { supabase, user } = await requireUser()

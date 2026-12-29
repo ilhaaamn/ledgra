@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache"
 
 import { decimalsFor, parseAmountToMinor } from "@/lib/money"
-import { requireLedger, requireUser } from "@/lib/queries"
+import { requireLedger } from "@/modules/households/queries"
+import { requireUser } from "@/modules/identity/queries"
 import type { EnvelopeMainCategory } from "@/lib/supabase/types"
 
 const ALLOWED_COLORS = ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"]

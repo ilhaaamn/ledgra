@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 
-import { requireUser } from "@/lib/queries"
+import { requireUser } from "@/modules/identity/queries"
 import { createAdminClient } from "@/lib/supabase/server"
 
 function generateInviteCode(): string {

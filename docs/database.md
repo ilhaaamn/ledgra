@@ -30,7 +30,7 @@ Demo reset only discards the demo. It cannot undo a deployed migration.
    update payment history and debt progress together. [approve_receipt](../supabase/migrations/20261230000000_atomic_receipt_approval.sql)
    commits the receipt and its split rows together. Follow the [payment](debt-payments.md)
    and [receipt](receipt-approval.md) retry rules after an uncertain response.
-4. Check the next read through [queries.ts](../src/lib/queries.ts). A June
+4. Check the next read through [module queries](../src/modules/). A June
    expense of 12345 minor units reduces a BHD wallet by 12.345 and contributes
    to spending in the household's June period.
 

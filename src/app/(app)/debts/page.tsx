@@ -10,12 +10,10 @@ import {
   CardContent,
 } from "@/components/ui/card"
 import { decimalsFor, formatMoney, groupByCurrency } from "@/lib/money"
-import {
-  getDebts,
-  getEnvelopes,
-  getHouseholds,
-  getWallets,
-} from "@/lib/queries"
+import { getDebts } from "@/modules/debts/queries"
+import { getEnvelopes } from "@/modules/budgeting/queries"
+import { getHouseholds } from "@/modules/households/queries"
+import { getWallets } from "@/modules/wallets/queries"
 import type { Debt, DebtKind } from "@/lib/supabase/types"
 
 const KIND_ORDER: { value: DebtKind; label: string }[] = [

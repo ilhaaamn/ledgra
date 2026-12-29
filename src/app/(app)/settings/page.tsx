@@ -10,7 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { getProfile } from "@/lib/queries"
+import { getProfile } from "@/modules/identity/queries"
 
 export default async function SettingsPage() {
   const profile = await getProfile()

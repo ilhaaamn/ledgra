@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 
 import { CURRENCIES, decimalsFor } from "@/lib/money"
-import { requireUser } from "@/lib/queries"
+import { requireUser } from "@/modules/identity/queries"
 
 export async function updateProfile(formData: FormData) {
   const { supabase, user } = await requireUser()

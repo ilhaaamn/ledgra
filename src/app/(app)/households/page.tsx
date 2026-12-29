@@ -4,7 +4,8 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { JoinHouseholdButton } from "@/components/households/join-household-button"
-import { getHouseholds, requireUser } from "@/lib/queries"
+import { getHouseholds } from "@/modules/households/queries"
+import { requireUser } from "@/modules/identity/queries"
 
 export default async function HouseholdsPage() {
   const { user } = await requireUser()

@@ -1,13 +1,9 @@
 import { HouseholdMembers } from "@/components/households/household-members"
 import { HouseholdWallets } from "@/components/households/household-wallets"
 import { HouseholdDangerZone } from "@/components/households/household-danger-zone"
-import {
-  getHousehold,
-  getHouseholdMembers,
-  getHouseholdWallets,
-  getWallets,
-  requireUser,
-} from "@/lib/queries"
+import { getHousehold, getHouseholdMembers, getHouseholdWallets } from "@/modules/households/queries"
+import { getWallets } from "@/modules/wallets/queries"
+import { requireUser } from "@/modules/identity/queries"
 
 export default async function HouseholdSettingsPage({
   params,

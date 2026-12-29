@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 
-import { postManualTransaction } from "@/modules/ledger"
+import { postManualTransaction, reverseDebtPayment } from "@/modules/ledger"
 import { getReceiptById, requireUser } from "@/lib/queries"
 import type { Receipt } from "@/lib/supabase/types"
 
@@ -22,7 +22,7 @@ export async function deleteTransaction(id: string, debtId?: string | null) {
   const { supabase } = await requireUser()
   let householdId: string
   if (debtId) {
-    const { data, error } = await supabase.rpc("reverse_debt_payment", {
+    const { data, error } = await reverseDebtPayment(supabase, {
       p_transaction: id, p_debt: debtId,
     })
     if (error || !data) {

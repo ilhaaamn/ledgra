@@ -1,9 +1,8 @@
 "use server"
 
-import { postingInstant } from "@/lib/dates"
+import { postingRules, postReceipt } from "@/modules/ledger"
 import { revalidatePath } from "next/cache"
 
-import { decimalsFor, parseAmountToMinor } from "@/lib/money"
 import { requireLedger, requireUser } from "@/lib/queries"
 
 export async function registerReceipt(householdId: string, storagePaths: string[]) {
@@ -71,11 +70,11 @@ export async function approveReceipt(householdId: string, formData: FormData) {
       (detected && detected.trim().toUpperCase() !== ledger.currency_code) ||
       (formData.has("currency_code") && formData.get("currency_code") !== ledger.currency_code))
     throw new Error("Check receipt status and currency.")
-  const decimals = decimalsFor(ledger.currency_code)
-  const totalMinor = parseAmountToMinor(amountInput, decimals)
+  const rules = postingRules(ledger)
+  const totalMinor = rules.amount(amountInput)
   if (totalMinor <= 0) throw new Error("Invalid receipt amount")
   if (!occurredAt) throw new Error("Missing receipt date")
-  const occurredAtIso = postingInstant(occurredAt, ledger.reporting_timezone)
+  const occurredAtIso = rules.instant(occurredAt)
 
   const splits = parseJsonArray<WalletSplitInput>(
     String(formData.get("wallet_splits") ?? ""),
@@ -85,7 +84,7 @@ export async function approveReceipt(householdId: string, formData: FormData) {
         typeof s.wallet_id === "string" && s.wallet_id !== "none"
           ? s.wallet_id
           : null,
-      amount_minor: parseAmountToMinor(String(s.amount ?? "0"), decimals),
+      amount_minor: rules.amount(String(s.amount ?? "0")),
     }))
   if (splits.some(s => !s.wallet_id || s.amount_minor <= 0)) throw new Error("Invalid split")
 
@@ -188,7 +187,7 @@ export async function approveReceipt(householdId: string, formData: FormData) {
     rows = [...merged.values()]
   }
 
-  const { data, error } = await supabase.rpc("approve_receipt", {
+  const { data, error } = await postReceipt(supabase, {
     p_household: householdId,
     p_receipt: receiptId,
     p_currency: ledger.currency_code,

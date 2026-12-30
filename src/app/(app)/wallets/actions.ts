@@ -18,10 +18,12 @@ export async function createWallet(formData: FormData, setup?: { account: string
     if (ledger.currency_code !== code) throw new Error("Incompatible currency")
     const { data, error } = await supabase.from("wallets").select("user_id, currency_code, archived_at")
       .eq("id", setup.id).maybeSingle()
-    if (error || (data && (data.user_id !== user.id || data.currency_code !== code || data.archived_at))) {
+    if (error || (data && (data.user_id !== user.id || !data.currency_code || data.archived_at))) {
       throw new Error("Unable to verify wallet")
     }
-    if (data) return "existing"
+    // A lost reply may predate a change of profile and destination.
+    // Acknowledge the owned wallet without applying it to a different ledger.
+    if (data) return data.currency_code === code ? "existing" : "other-currency"
   }
   const values = readForm(formData, decimalsFor(code))
 

@@ -403,6 +403,23 @@ await join(shared, a)
 assert.deepEqual(await result(a.db.from("wallets").select().eq("id", own.id)), [])
 await result(write({}))
 assert.ok((await householdActions(shared).joinHousehold("invalid-code")).error)
+// Recover an owned BHD wallet after changing the profile and destination to USD.
+const setupWallets = loadPostingAction("wallets", {
+  "@/lib/dates": dates, "@/lib/money": money, ...shared.modules,
+  "next/cache": { revalidatePath: () => assert.fail("Recovery must not create a wallet") },
+})
+const walletAttempt = new FormData()
+walletAttempt.set("currency_code", "USD")
+walletAttempt.set("name", "New wallet")
+walletAttempt.set("balance", "10.50")
+const walletSnapshot = () => result(db.from("wallets").select().order("id"))
+const beforeRecovery = await walletSnapshot()
+assert.equal(await setupWallets.createWallet(walletAttempt, {
+  account: shared.user_id, id: own.id, household: b.household_id,
+}), "other-currency")
+assert.deepEqual(await walletSnapshot(), beforeRecovery)
+console.log("Pending wallet across currencies confirmed without another write")
+
 const operation = crypto.randomUUID()
 const stale = { currency: "USD", zone: "America/New_York" }
 const createControl = (preview = { currency: "BHD", zone: "Asia/Bahrain" }) =>

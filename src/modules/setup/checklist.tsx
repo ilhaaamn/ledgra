@@ -100,8 +100,13 @@ export function Setup({ profile, households, scope, wallets, envelopes }: Props)
           localStorage.setItem(key, id)
           if (localStorage.getItem(key) !== id) throw new Error()
           const result = await createWallet(data, { id, household: ledger.id, account: profile.id })
-          if (result === "existing") setMessage("Previous wallet confirmed. Review it below before continuing.")
-          else advance()
+          if (result === "other-currency") {
+            setMessage("Your previous wallet was saved in another currency. No new wallet was added. Review the details and submit again to create a separate wallet.")
+          } else if (result === "existing") {
+            setMessage("Previous wallet confirmed. Review it below before continuing.")
+          } else {
+            advance()
+          }
           localStorage.removeItem(key)
         })
       } else {
@@ -127,6 +132,16 @@ export function Setup({ profile, households, scope, wallets, envelopes }: Props)
           {i + 1}. {label}{current.skipped.some(item => item === label) && " · skipped"}
         </li>)}
       </ol>
+      <div className="flex flex-wrap justify-between gap-2">
+        {index > 0 && <Button disabled={pending} variant="outline" onClick={() =>
+          move(index === 1 ? initial : { ...initial, step: "Household" })}>
+          {index === 1 ? "Review preferences" : "Choose household again"}
+        </Button>}
+        <Button disabled={pending} variant="ghost" onClick={() => {
+          save({ ...current, status: "dismissed" })
+          router.push(scope ? origin : dashboard)
+        }}>Dismiss setup</Button>
+      </div>
       <fieldset disabled={pending} className="grid min-w-0 gap-4 rounded-2xl border-2 bg-card p-5 shadow-press">
         <h2 aria-live="polite" className="text-xl font-bold">{step}</h2>
         {ledger && <p className="break-words text-sm">{ledger.name} · {ledger.currency_code} · {ledger.reporting_timezone}</p>}
@@ -189,16 +204,6 @@ export function Setup({ profile, households, scope, wallets, envelopes }: Props)
         {message && <p role="alert">{message}</p>}
         {pending && <p role="status">Checking your records…</p>}
       </fieldset>
-      <div className="flex flex-wrap justify-between gap-2">
-        {index > 0 && <Button disabled={pending} variant="outline" onClick={() =>
-          move(index === 1 ? initial : { ...initial, step: "Household" })}>
-          {index === 1 ? "Review preferences" : "Choose household again"}
-        </Button>}
-        <Button disabled={pending} variant="ghost" onClick={() => {
-          save({ ...current, status: "dismissed" })
-          router.push(scope ? origin : dashboard)
-        }}>Dismiss setup</Button>
-      </div>
     </section>
   )
 }

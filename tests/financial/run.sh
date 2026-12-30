@@ -13,6 +13,7 @@ project="ledgra-financial-$(node -p 'crypto.randomUUID().slice(0, 18)')"
 cd "$work"
 mkdir supabase
 cp -R "$root/supabase/migrations" supabase/
+cp "$root/tests/financial/grants.sql" supabase/migrations/20261230000001_fixture_grants.sql
 cat > supabase/config.toml <<CONFIG
 project_id = "$project"
 [api]
@@ -43,8 +44,10 @@ echo "Disposable project: $project"
 for cycle in 1 2; do
   echo "Financial fixture cycle $cycle"
   supabase start -x studio,edge-runtime,logflare,vector,realtime,imgproxy,storage-api,mailpit,postgres-meta >/dev/null
-  # Fresh local projects may omit Data API privileges. RLS still applies.
-  docker exec -i "supabase_db_$project" psql -U postgres -v ON_ERROR_STOP=1 < "$root/tests/financial/grants.sql"
+  node "$root/tests/financial/creation-gate.mjs" | docker exec -i "supabase_db_$project" psql -U postgres -v ON_ERROR_STOP=1
+  # Explicit release is separate from the closed migration.
+  docker exec -i "supabase_db_$project" psql -U postgres -v ON_ERROR_STOP=1 --single-transaction \
+    -c "set local ledgra.verified_departures = '[]'" -f - < "$root/supabase/operations/release-household-creation.sql"
   supabase status -o json | TZ=UTC node "$root/tests/financial/fixtures.mjs" "$project" > "result-$cycle"
   cat "result-$cycle"
   if [ "$cycle" = 1 ]; then stop_project; fi

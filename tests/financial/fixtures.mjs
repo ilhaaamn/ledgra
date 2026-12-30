@@ -52,7 +52,7 @@ await result(b.db.from("profiles").update({
   default_currency: "USD", currency_decimals: 2, timezone: "America/New_York",
 }).eq("id", b.user_id).select().single())
 await result(b.db.from("households").delete().eq("id", b.household_id))
-// Only the real create and invite actions use the disposable admin client.
+// Only the real invite action uses the disposable admin client.
 // Every permission assertion below uses ordinary signed-in clients.
 function householdActions(actor) {
   return loadLibrary("../app/(app)/households/actions", {
@@ -71,8 +71,26 @@ async function join(member, owner) {
     .eq("id", owner.household_id).single())
   assert.deepEqual(await householdActions(member).joinHousehold(row.invite_code), { success: true })
 }
-const created = await householdActions(b).createHousehold("Household B")
+const creationId = crypto.randomUUID()
+const createB = () => householdActions(b).createHousehold("Household B", creationId, b.user_id)
+const created = await createB()
 assert.ok(created.householdId, created.error)
+// Each psql invocation is a separate session after the real RPC committed.
+const checkReceipt = () => transactionAccess(`do $$ begin
+  if not exists (select from private.household_creations
+    where actor = '${b.user_id}' and request_id = '${creationId}'
+      and requested_name = 'Household B' and household_id = '${created.householdId}')
+  then raise exception 'Committed creation receipt missing or changed'; end if;
+end $$;`)
+const gateScript = action => readFileSync(
+  new URL(`../../supabase/operations/${action}-household-creation.sql`, import.meta.url), "utf8")
+checkReceipt()
+transactionAccess(gateScript("pause"))
+assert.ok((await createB()).error)
+checkReceipt()
+transactionAccess(`begin; set local ledgra.verified_departures = '[]';\n${gateScript("release")}\ncommit;`)
+assert.deepEqual(await createB(), created)
+console.log("Committed creation receipt survived pause and replay")
 b.household_id = created.householdId
 const shared = await signup("shared")
 const { db } = shared
@@ -403,7 +421,45 @@ await join(shared, a)
 assert.deepEqual(await result(a.db.from("wallets").select().eq("id", own.id)), [])
 await result(write({}))
 assert.ok((await householdActions(shared).joinHousehold("invalid-code")).error)
-const temporary = await householdActions(a).createHousehold("Disposable control")
+// Recover an owned BHD wallet after changing the profile and destination to USD.
+const setupWallets = loadPostingAction("wallets", {
+  "@/lib/dates": dates, "@/lib/money": money, ...shared.modules,
+  "next/cache": { revalidatePath: () => assert.fail("Recovery must not create a wallet") },
+})
+const walletAttempt = new FormData()
+walletAttempt.set("currency_code", "USD")
+walletAttempt.set("name", "New wallet")
+walletAttempt.set("balance", "10.50")
+const walletSnapshot = () => result(db.from("wallets").select().order("id"))
+const beforeRecovery = await walletSnapshot()
+assert.equal(await setupWallets.createWallet(walletAttempt, {
+  account: shared.user_id, id: own.id, household: b.household_id,
+}), "other-currency")
+assert.deepEqual(await walletSnapshot(), beforeRecovery)
+console.log("Pending wallet across currencies confirmed without another write")
+
+const operation = crypto.randomUUID()
+const stale = { currency: "USD", zone: "America/New_York" }
+const createControl = (preview = { currency: "BHD", zone: "Asia/Bahrain" }) =>
+  householdActions(a).createHousehold("Disposable control", operation, a.user_id, preview)
+assert.match((await createControl(stale)).error, /defaults changed/)
+assert.deepEqual(await householdActions(a).createHousehold(null, operation, a.user_id), { missing: true })
+transactionAccess("alter table public.household_members add constraint reject_fixture check (false) not valid")
+try {
+  assert.ok((await createControl()).error)
+  transactionAccess(`do $$ begin
+    if exists (select from public.households where name = 'Disposable control')
+      or exists (select from private.household_creations where request_id = '${operation}')
+    then raise exception 'partial creation'; end if;
+  end $$;`)
+} finally {
+  transactionAccess("alter table public.household_members drop constraint reject_fixture")
+}
+const [temporary, duplicate] = await Promise.all([createControl(), createControl()])
+assert.deepEqual(duplicate, temporary)
+assert.deepEqual(await createControl(stale), temporary)
+assert.deepEqual(await householdActions(a).createHousehold(null, operation, a.user_id), temporary)
+assert.ok((await householdActions(a).createHousehold("Changed", operation, a.user_id)).error)
 assert.ok(temporary.householdId)
 const tempWallet = await insert(a, "wallets", { name: "Temporary" })
 const tempTxn = await insert(a, "transactions", {
@@ -413,7 +469,16 @@ await result(a.db.from("wallets").delete().eq("id", tempWallet.id).select().sing
 assert.equal((await result(a.db.from("transactions").select("wallet_id").eq("id", tempTxn.id).single())).wallet_id, null)
 assert.deepEqual(await householdActions(a).deleteHousehold(temporary.householdId), { success: true })
 assert.deepEqual(await result(a.db.from("transactions").select().eq("id", tempTxn.id)), [])
-console.log("Household permissions passed")
+assert.deepEqual(await createControl(), { unavailable: true })
+const leaveId = crypto.randomUUID()
+const leaveControl = () => householdActions(a).createHousehold("Leave control", leaveId, a.user_id)
+const leaving = await leaveControl()
+await join(shared, { ...a, household_id: leaving.householdId })
+assert.deepEqual(await householdActions(a).leaveHousehold(leaving.householdId), { success: true })
+assert.deepEqual(await leaveControl(), { unavailable: true })
+assert.equal(await a.readers.getHousehold(leaving.householdId), null)
+transactionAccess(`delete from public.households where id = '${leaving.householdId}'`)
+console.log("Household permissions, atomic rollback, duplicate, departure and deletion replay passed")
 
 const { checkPayments } = await import("../../src/modules/debts/tests/payments.mjs")
 await checkPayments({ a, b, shared, walletA, walletB, privateA, privateDebt,

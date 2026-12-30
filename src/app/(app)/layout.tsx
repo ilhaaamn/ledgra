@@ -18,7 +18,7 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode
 }) {
-  await requireUser()
+  const { user } = await requireUser()
   const [envelopes, allWallets, allHouseholds] = await Promise.all([
     getEnvelopes({ kind: "all" }),
     getAllWallets(),
@@ -48,7 +48,7 @@ export default async function AppLayout({
             <span className="font-extrabold tracking-tighter">Aledgra</span>
           </Link>
           <div className="mb-4 px-3">
-            <HouseholdSwitcherWrapper households={households} />
+            <HouseholdSwitcherWrapper account={user.id} households={households} />
           </div>
           <DesktopNav />
           <SidebarFooter />
@@ -63,7 +63,7 @@ export default async function AppLayout({
               <span className="font-extrabold tracking-tighter">Aledgra</span>
             </Link>
             <div className="flex min-w-0 items-center gap-2">
-              <HouseholdSwitcherWrapper households={households} />
+              <HouseholdSwitcherWrapper account={user.id} households={households} />
             </div>
           </header>
 

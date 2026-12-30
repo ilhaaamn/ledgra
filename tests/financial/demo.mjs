@@ -100,9 +100,16 @@ export async function startDemo() {
   sql(readFileSync(new URL("demo.sql", import.meta.url)))
   const migrations = new URL("../../supabase/migrations/", import.meta.url)
   for (const file of readdirSync(migrations).filter(f => f.endsWith(".sql")).sort()) {
+    if (file === "20261231000000_atomic_household_creation.sql") {
+      // Simulate the legacy grants before the fence takes effect.
+      sql(readFileSync(new URL("grants.sql", import.meta.url)))
+    }
     sql(readFileSync(new URL(file, migrations)))
   }
-  sql(readFileSync(new URL("grants.sql", import.meta.url)))
+  sql(execFileSync(process.execPath, [new URL("creation-gate.mjs", import.meta.url).pathname]))
+  console.log("Household creation gate regression passed")
+  const release = readFileSync(new URL("../operations/release-household-creation.sql", migrations), "utf8")
+  sql(`begin; set local ledgra.verified_departures = '[]';\n${release}\ncommit;`)
   const rest = await endpoint(start("postgrest/postgrest:v12.2.12", {
     PGRST_DB_URI: uri, PGRST_DB_ANON_ROLE: "anon", PGRST_JWT_SECRET: secret,
   }, "--network", network), 3000, "/")

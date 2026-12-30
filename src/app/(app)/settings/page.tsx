@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { Settings, Smartphone } from "lucide-react"
 
 import { InstallPrompt } from "@/components/pwa/install-prompt"
@@ -26,11 +27,13 @@ export default async function SettingsPage() {
         </h1>
       </div>
 
+      <Link className="font-semibold underline" href="/setup">Open guided setup</Link>
+
       <Card>
         <CardHeader>
           <CardTitle>Profile</CardTitle>
           <CardDescription>
-            Update your personal preferences and defaults.
+            These defaults apply to new households. Existing households keep their currency and reporting timezone.
           </CardDescription>
         </CardHeader>
         <CardContent>

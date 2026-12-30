@@ -42,12 +42,12 @@ See [ledger policy and legacy rehearsal](../../docs/ledger-policy.md) for the se
 ## Permission checks
 
 After the five-row baseline, a third household with the same currency isolates
-authorization from currency validation. The runner exercises the actual create
-and invite actions using the disposable server client. Only those actions use
-the local service key, with local grants for household and membership creation
-and profile reads. Permission checks run as signed-in members.
+authorization from currency validation. The [creation action](../../docs/guided-setup.md)
+uses an ordinary signed-in client. The invitation action uses the local service
+key after authenticating the caller. The fixture forces a membership failure
+inside the creation transaction and checks that no receipt or household remains.
 
-Each cycle must print `Household permissions passed`. Checks cover allowed
+Each cycle must print `Household permissions, atomic rollback, duplicate, departure and deletion replay passed`. Checks cover allowed
 wallets, denied references and changes, removal, stale sessions and valid
 rejoining without restoring prior shares. See [household permissions](../../docs/household-permissions.md).
 
@@ -68,3 +68,19 @@ posting so the test can observe database lock contention. The suite checks
 old-client rejection, forged requests, late callbacks, ambiguous historical
 links, balances, Activity, BHD/USD conversion and replay after deletion.
 See [approval and recovery](../../docs/receipt-approval.md).
+
+Both runners execute `creation-gate.mjs` against the closed migration before
+releasing the RPC for the financial fixtures. The regression uses the actual
+operator scripts inside a rolled-back transaction. It checks a documented
+departure, missing approval, an additional incomplete household, membership
+completion, stale service-role writes, explicit release, pause and reopening.
+It models the gap between requests and does not prove a live deployment drain.
+
+For two disposable Docker runs without the Supabase CLI, run from the root
+with the demo images installed. Compare the closing totals and JSON summaries.
+
+```sh
+for cycle in 1 2; do
+  printf 'seed\ninspect\ntest\nreset\n' | npm run demo:financial || exit 1
+done
+```

@@ -1,49 +1,29 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { redirect } from "next/navigation"
 
 import { requireUser } from "@/modules/identity/queries"
 import { createAdminClient } from "@/lib/supabase/server"
 
-function generateInviteCode(): string {
-  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
-  let result = ""
-  for (let i = 0; i < 8; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length))
-  }
-  return result
-}
+export async function createHousehold(name: string | null, request: string, account: string,
+  preview?: { currency: string; zone: string },
+) {
+  const { supabase, user } = await requireUser()
+  if (account !== user.id) return { error: "Account changed. Reload before continuing." }
+  if (name !== null && name.trim().length < 2) return { error: "Enter at least two characters." }
 
-export async function createHousehold(
-  name: string,
-): Promise<{ error: string } | { householdId: string }> {
-  const { user } = await requireUser()
+  const { data, error } = await supabase.rpc("create_household_once", {
+    p_request: request, p_name: name,
+    p_currency: preview?.currency ?? null, p_zone: preview?.zone ?? null,
+  })
+  if (error || !data) return { error: "Creation unconfirmed. Check Households and retry the same request." }
+  if (data === "stale") return { error: "Profile defaults changed. Review the currency and timezone before submitting again." }
+  if (data === "missing") return { missing: true }
+  if (data === "conflict") return { error: "Request already used. Check Households." }
+  if (data === "unavailable") return { unavailable: true }
 
-  if (name.length < 2) return { error: "Name must be at least 2 characters." }
-
-  const admin = createAdminClient()
-
-  const { data: household, error: createError } = await admin
-    .from("households")
-    .insert({
-      name,
-      created_by: user.id,
-      invite_code: generateInviteCode(),
-    })
-    .select("id")
-    .single()
-
-  if (createError || !household) return { error: createError?.message ?? "Failed to create household." }
-
-  const { error: memberError } = await admin
-    .from("household_members")
-    .insert({ household_id: household.id, user_id: user.id })
-
-  if (memberError) return { error: memberError.message }
-
-  revalidatePath("/households")
-  return { householdId: household.id }
+  revalidatePath("/", "layout")
+  return { householdId: data }
 }
 
 export async function updateHousehold(
@@ -110,9 +90,11 @@ export async function deleteHousehold(
 
 export async function joinHousehold(
   inviteCode: string,
-): Promise<{ error: string } | { success: true }> {
+  setupAccount?: string,
+): Promise<{ error: string } | { success: true; householdId?: string }> {
   const { supabase, user } = await requireUser()
 
+  if (setupAccount !== undefined && setupAccount !== user.id) return { error: "Account changed. Reload first." }
   const admin = createAdminClient()
 
   const { data: household, error: fetchError } = await admin
@@ -123,13 +105,15 @@ export async function joinHousehold(
 
   if (fetchError || !household) return { error: "Invalid invite code." }
 
-  const { data: existing } = await supabase
+  const { data: existing, error: checkError } = await supabase
     .from("household_members")
     .select("user_id")
     .eq("household_id", household.id)
     .eq("user_id", user.id)
     .maybeSingle()
 
+  if (checkError) return { error: "Cannot verify membership. Retry later." }
+  if (existing && setupAccount) return { success: true, householdId: household.id }
   if (existing) return { error: "You are already a member of this household." }
 
   const { error: memberError } = await admin
@@ -140,7 +124,7 @@ export async function joinHousehold(
 
   revalidatePath("/households")
   revalidatePath("/", "layout")
-  return { success: true }
+  return setupAccount ? { success: true, householdId: household.id } : { success: true }
 }
 
 export async function leaveHousehold(

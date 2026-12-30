@@ -127,3 +127,11 @@ test("pure posting rules use the destination calendar, trusted actor and supplie
   assert.equal(prepare({ amount: "12.345" }).ok, false)
   assert.equal(preparePosting(input, null, actor, now).ok, false)
 })
+
+test("a setup expense cannot post after switching accounts", async () => {
+  const db = fixture()
+  assert.deepEqual(await db.save({ setup_account: crypto.randomUUID() }),
+    { ok: false, error: "Account changed. Reload setup first." })
+  assert.deepEqual(db.paths, [])
+  assert.deepEqual(db.rows, [])
+})

@@ -5,8 +5,9 @@ import { revalidatePath } from "next/cache"
 import { CURRENCIES, decimalsFor } from "@/lib/money"
 import { requireUser } from "@/modules/identity/queries"
 
-export async function updateProfile(formData: FormData) {
+export async function updateProfile(formData: FormData, account?: string) {
   const { supabase, user } = await requireUser()
+  if (account !== undefined && user.id !== account) return { error: "Account changed. Reload first." }
 
   const displayName =
     String(formData.get("display_name") ?? "").trim() || null
@@ -34,5 +35,6 @@ export async function updateProfile(formData: FormData) {
   if (error) return { error: error.message }
 
   revalidatePath("/settings")
+  revalidatePath("/setup")
   revalidatePath("/dashboard")
 }

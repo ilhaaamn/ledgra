@@ -6,8 +6,9 @@ import { HouseholdSwitcher } from "@/modules/households/ui/household-switcher"
 import type { Household } from "@/lib/supabase/types"
 
 export function HouseholdSwitcherWrapper({
-  households,
+  account, households,
 }: {
+  account: string
   households: Household[]
 }) {
   const pathname = usePathname()
@@ -24,6 +25,7 @@ export function HouseholdSwitcherWrapper({
 
   return (
     <HouseholdSwitcher
+      account={account}
       households={households}
       currentHouseholdId={currentHouseholdId}
       currentSubPath={currentSubPath}

@@ -5,6 +5,9 @@ import { manualTransaction, preparePosting } from "./rules"
 
 export async function postManualTransaction(formData: FormData) {
   const { supabase, user } = await requireUser()
+  if (formData.has("setup_account") && formData.get("setup_account") !== user.id) {
+    return { ok: false, error: "Account changed. Reload setup first." } as const
+  }
   const input = manualTransaction.safeParse(Object.fromEntries(formData))
   if (!input.success) {
     return { ok: false, error: "Check the transaction details and try again." } as const

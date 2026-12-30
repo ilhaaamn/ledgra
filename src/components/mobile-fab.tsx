@@ -56,7 +56,10 @@ export function MobileFab({
       />
 
       <div className="fixed left-1/2 -translate-x-1/2 bottom-8 z-50 md:hidden">
-        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 flex flex-col gap-2 items-center">
+        <div className={cn(
+          "absolute bottom-full left-1/2 -translate-x-1/2 mb-3 flex flex-col gap-2 items-center",
+          !open && "pointer-events-none",
+        )}>
           <TransactionDialog
             key={activeHouseholdId}
             householdId={activeHouseholdId}

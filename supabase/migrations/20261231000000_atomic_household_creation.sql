@@ -2,7 +2,7 @@
 do $cutover$
 begin
   lock table public.households in share row exclusive mode nowait;
-  revoke insert on public.households from service_role, authenticated;
+  revoke insert on public.households from anon, service_role, authenticated;
 
 -- A receipt survives household deletion. It never confers membership.
 create table private.household_creations (

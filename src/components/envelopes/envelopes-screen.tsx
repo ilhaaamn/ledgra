@@ -1,3 +1,5 @@
+import { StarterDialog } from "@/modules/budgeting/starter-dialog"
+import { requireUser } from "@/modules/identity/queries"
 import { Pencil, Plus, Trash2, Wallet } from "lucide-react"
 
 import { DeleteEnvelopeDialog } from "@/components/envelopes/delete-envelope-dialog"
@@ -36,6 +38,7 @@ export async function EnvelopesScreen({
   selectedHouseholdId: string | undefined
   showHouseholdFilter: boolean
 }) {
+  const { user } = await requireUser()
   const households = await getHouseholds()
 
   const householdMap = new Map<string, Household>(
@@ -64,6 +67,7 @@ export async function EnvelopesScreen({
           {showHouseholdFilter && (
             <HouseholdFilter households={households} selected={selectedHouseholdId ?? null} />
           )}
+          {ledger && <StarterDialog key={user.id + ledger.id} ledger={ledger} account={user.id} names={envelopes.map(e => e.name)} />}
           {ledger ? <EnvelopeDialog
             key={ledger.id}
             householdId={ledger.id}

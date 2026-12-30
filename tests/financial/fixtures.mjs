@@ -169,8 +169,8 @@ const { error: foreignReceipt } = await a.db.from("receipts")
 assert.ok(foreignReceipt)
 
 const money = loadLibrary("money")
-const chat = loadLibrary("chat/tools", {
-  "./proposal": loadLibrary("chat/proposal", { zod: { z }, "@/lib/money": money }),
+const chat = loadLibrary("../modules/assistant/tools", {
+  "./proposal": loadLibrary("../modules/assistant/proposal", { zod: { z }, "@/lib/money": money }),
   ai: { tool: config => config }, zod: { z },
   "@/lib/dates": dates, "@/lib/money": money, ...shared.modules,
   "@/lib/supabase/server": { createClient: () => db },
@@ -180,9 +180,9 @@ const chat = loadLibrary("chat/tools", {
 const { POST } = loadLibrary("../app/api/chat/route", {
   ...shared.modules,
   "@/lib/money": money,
-  "@/lib/chat/tools": chat,
+  "@/modules/assistant/tools": chat,
   "@/lib/wallet-access": loadLibrary("wallet-access"),
-  "@/lib/chat/system-prompt": loadLibrary("chat/system-prompt", {
+  "@/modules/assistant/system-prompt": loadLibrary("../modules/assistant/system-prompt", {
     "@/lib/dates": dates, "@/lib/money": money,
   }),
   "@ai-sdk/openai": { createOpenAI: () => () => "local" },

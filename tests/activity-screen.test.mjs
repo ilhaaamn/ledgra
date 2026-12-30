@@ -45,11 +45,11 @@ test("Activity keeps the receipt opener and filters on the same scoped rows", as
     },
     "@/modules/budgeting/queries": { getEnvelopes: scope => [scope] },
     "@/modules/wallets/queries": { getWallets: () => [] },
-    "@/components/transactions/activity-filters": { ActivityFilters: "filters" },
-    "@/components/transactions/transaction-dialog": { TransactionDialogButton: "add" },
-    "@/components/transactions/transaction-sheet-opener": { TransactionSheetOpener: "opener" },
+    "@/modules/ledger/ui/activity-filters": { ActivityFilters: "filters" },
+    "@/modules/ledger/ui/transaction-dialog": { TransactionDialogButton: "add" },
+    "@/modules/ledger/ui/transaction-sheet-opener": { TransactionSheetOpener: "opener" },
   }
-  imports["@/components/transactions/activity-screen"] = loadComponent("components/transactions/activity-screen", imports)
+  imports["@/modules/ledger/ui/activity-screen"] = loadComponent("modules/ledger/ui/activity-screen", imports)
   for (const scoped of [false, true]) {
     const route = scoped ? "[householdId]/" : ""
     const page = loadComponent("app/(app)/" + route + "transactions/page", imports).default

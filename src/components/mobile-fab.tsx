@@ -5,7 +5,7 @@ import { Camera, Plus } from "lucide-react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 
-import { TransactionDialog } from "@/components/transactions/transaction-dialog"
+import { TransactionDialog } from "@/modules/ledger/ui/transaction-dialog"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import type { Envelope, Household, Wallet } from "@/lib/supabase/types"

@@ -24,11 +24,11 @@ Replace **1.1** with the desired ID. For a planning-only session, replace “Imp
 
 | Question | First place to inspect |
 | --- | --- |
-| How is an expense saved? | [Transaction dialog](src/components/transactions/transaction-dialog.tsx) → [createTransaction](src/app/%28app%29/transactions/actions.ts) → [ledger service](src/modules/ledger/index.ts) → [money conversion](src/lib/money.ts) → Supabase transactions |
+| How is an expense saved? | [Transaction dialog](src/modules/ledger/ui/transaction-dialog.tsx) → [createTransaction](src/app/%28app%29/transactions/actions.ts) → [ledger service](src/modules/ledger/index.ts) → [money conversion](src/lib/money.ts) → Supabase transactions |
 | What reads it back? | [Queries](src/modules/) including getRecentTransactions, getWalletsWithBalance, getEnvelopesWithSpend, getMonthlyTotals, and getTrend |
 | What else writes transactions? | [Receipt approval](src/app/%28app%29/receipts/actions.ts), [debt payments](src/app/%28app%29/debts/actions.ts), and callers of these actions |
 | How is scope selected? | [All-household Activity](src/app/%28app%29/transactions/page.tsx) and [household Activity](src/app/%28app%29/%5BhouseholdId%5D/transactions/page.tsx) |
-| Where do automation and AI enter? | [Receipt processor](supabase/functions/process-receipt), [chat route](src/app/api/chat/route.ts), [chat tools](src/lib/chat/tools.ts), [confirmation card](src/components/chat/transaction-confirmation-card.tsx) |
+| Where do automation and AI enter? | [Receipt processor](supabase/functions/process-receipt), [chat route](src/app/api/chat/route.ts), [chat tools](src/modules/assistant/tools.ts), [confirmation card](src/modules/assistant/ui/transaction-confirmation-card.tsx) |
 | What was originally planned? | [Product brief](README-PRD.md). Verify actual behavior against current code and migrations. |
 
 ## Phase 1 — Protect financial records

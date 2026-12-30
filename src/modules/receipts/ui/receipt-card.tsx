@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 
 import { discardReceipt } from "@/app/(app)/receipts/actions"
-import { ReceiptApprovalForm } from "@/components/receipts/receipt-approval-form"
+import { ReceiptApprovalForm } from "@/modules/receipts/ui/receipt-approval-form"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {

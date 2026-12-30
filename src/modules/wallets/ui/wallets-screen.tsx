@@ -8,8 +8,8 @@ import {
   WalletCards,
 } from "lucide-react"
 
-import { DeleteWalletDialog } from "@/components/wallets/delete-wallet-dialog"
-import { WalletDialog } from "@/components/wallets/wallet-dialog"
+import { DeleteWalletDialog } from "@/modules/wallets/ui/delete-wallet-dialog"
+import { WalletDialog } from "@/modules/wallets/ui/wallet-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {

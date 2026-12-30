@@ -1,4 +1,4 @@
-import { ReceiptsView } from "@/components/receipts/receipts-view"
+import { ReceiptsView } from "@/modules/receipts/ui/receipts-view"
 
 export default async function Page({
   params,

@@ -13,7 +13,7 @@ const ledger = loadLibrary("../modules/ledger/rules", {
 const { prepareReceipt } = loadLibrary("../modules/receipts/rules", {
   "@/modules/ledger/rules": ledger,
 })
-const { transactionProposal } = loadLibrary("chat/proposal", {
+const { transactionProposal } = loadLibrary("../modules/assistant/proposal", {
   zod: { z }, "@/lib/money": money,
 })
 

@@ -1,4 +1,4 @@
-import { ActivityScreen } from "@/components/transactions/activity-screen"
+import { ActivityScreen } from "@/modules/ledger/ui/activity-screen"
 
 export default async function HouseholdTransactionsPage({
   params,

@@ -10,10 +10,10 @@ Next.js pages load data through [server queries](../src/modules/). Client dialog
 | --- | --- | --- |
 | [Global Activity](../src/app/%28app%29/transactions/page.tsx) | `getRecentTransactions(100, undefined, { kind: "all" })` across accessible households | Choose a destination when more than one verified household is available. Filtering Activity does not select a destination. |
 | [Household Activity](../src/app/%28app%29/%5BhouseholdId%5D/transactions/page.tsx) | `getRecentTransactions(100, undefined, { kind: "household", householdId })` for the route household | The route sets the dialog default. If you change households, look for the row in the destination household or global Activity. |
-| [Receipts](../src/components/receipts/receipts-view.tsx) | All accessible ledgers or the selected household | Upload uses the selected household. Review uses each receipt’s own household. |
-| [Chat](../src/components/chat/chat-panel.tsx) | Route household, sole ledger or explicit choice | Changing households starts a separate conversation and clears pending confirmation. |
+| [Receipts](../src/modules/receipts/ui/receipts-view.tsx) | All accessible ledgers or the selected household | Upload uses the selected household. Review uses each receipt’s own household. |
+| [Chat](../src/modules/assistant/ui/chat-panel.tsx) | Route household, sole ledger or explicit choice | Changing households starts a separate conversation and clears pending confirmation. |
 
-Activity orders dated entries by `occurred_at` descending and excludes rows with no currency. The limit applies before [client filtering](../src/components/transactions/activity-filters.tsx). An old entry can fall outside the list. Check the household and date before inferring that a save failed. Each row keeps its own currency. See [financial rules](financial-rules.md) for reporting zones and amounts.
+Activity orders dated entries by `occurred_at` descending and excludes rows with no currency. The limit applies before [client filtering](../src/modules/ledger/ui/activity-filters.tsx). An old entry can fall outside the list. Check the household and date before inferring that a save failed. Each row keeps its own currency. See [financial rules](financial-rules.md) for reporting zones and amounts.
 
 ## Which write succeeded?
 
@@ -25,14 +25,14 @@ Path revalidation asks pages to refresh. To verify the outcome, follow the [four
 
 ## Follow the owner across directories
 
-Feature UI lives under `src/components`, server actions under `src/app/(app)`, and rules and queries under `src/modules`. Tests live in [tests](../tests/). Use the row for a workflow to find its parts.
+Activity, chat, household selection, receipt, debt and wallet UI live under `src/modules/<owner>/ui`, server actions under `src/app/(app)`, and rules and queries under `src/modules`. Tests live in [tests](../tests/). Use the row for a workflow to find its parts.
 
 | UI | Validation | Persistence or reader | Checks |
 | --- | --- | --- | --- |
-| [Activity](../src/components/transactions/activity-screen.tsx) | [Scope](../src/modules/households/scope.ts) chooses a destination only for a sole ledger | [Membership lookup](../src/modules/households/queries.ts) and [transaction reader](../src/modules/ledger/queries.ts) | [Scopes](../tests/financial-scope.test.mjs) and [screen](../tests/activity-screen.test.mjs) |
-| [Manual entry](../src/components/transactions/transaction-dialog.tsx) and [chat confirmation](../src/components/chat/transaction-confirmation-card.tsx) | [Proposal](../src/lib/chat/proposal.ts) checks the assistant input. [Posting rules](../src/modules/ledger/rules.ts) validate the submitted transaction | [Ledger service](../src/modules/ledger/index.ts) calls the transaction insert | [Manual saves](../tests/manual-transaction.test.mjs) and [chat fixtures](../tests/financial/fixtures.mjs) |
-| [Receipt approval](../src/components/receipts/receipt-approval-form.tsx) | [Allocation rules](../src/modules/receipts/rules.ts) use ledger amounts and dates | [Receipt action](../src/app/%28app%29/receipts/actions.ts) calls the ledger approval RPC | [Approval and replay](../tests/financial/receipts.mjs) |
-| [Debts](../src/components/debts/) and [wallets](../src/components/wallets/) | [Shared day parser](../src/lib/dates.ts) accepts day numbers 1–28 | [Debt actions](../src/app/%28app%29/debts/actions.ts) and [wallet actions](../src/app/%28app%29/wallets/actions.ts) | [Day boundaries](../tests/shared-boundaries.test.mjs) and [payments](../tests/financial/payments.mjs) |
+| [Activity](../src/modules/ledger/ui/activity-screen.tsx) | [Scope](../src/modules/households/scope.ts) chooses a destination only for a sole ledger | [Membership lookup](../src/modules/households/queries.ts) and [transaction reader](../src/modules/ledger/queries.ts) | [Scopes](../tests/financial-scope.test.mjs) and [screen](../tests/activity-screen.test.mjs) |
+| [Manual entry](../src/modules/ledger/ui/transaction-dialog.tsx) and [chat confirmation](../src/modules/assistant/ui/transaction-confirmation-card.tsx) | [Proposal](../src/modules/assistant/proposal.ts) checks the assistant input. [Posting rules](../src/modules/ledger/rules.ts) validate the submitted transaction | [Ledger service](../src/modules/ledger/index.ts) calls the transaction insert | [Manual saves](../tests/manual-transaction.test.mjs) and [chat fixtures](../tests/financial/fixtures.mjs) |
+| [Receipt approval](../src/modules/receipts/ui/receipt-approval-form.tsx) | [Allocation rules](../src/modules/receipts/rules.ts) use ledger amounts and dates | [Receipt action](../src/app/%28app%29/receipts/actions.ts) calls the ledger approval RPC | [Approval and replay](../tests/financial/receipts.mjs) |
+| [Debts](../src/modules/debts/ui/) and [wallets](../src/modules/wallets/ui/) | [Shared day parser](../src/lib/dates.ts) accepts day numbers 1–28 | [Debt actions](../src/app/%28app%29/debts/actions.ts) and [wallet actions](../src/app/%28app%29/wallets/actions.ts) | [Day boundaries](../tests/shared-boundaries.test.mjs) and [payments](../tests/financial/payments.mjs) |
 
 ```mermaid
 flowchart LR

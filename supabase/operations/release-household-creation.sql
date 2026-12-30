@@ -9,13 +9,20 @@ begin
   ) then
     raise exception 'Expected closed creation gate';
   end if;
-  if exists (
-    select from public.households h where not exists (
+  if current_setting('ledgra.verified_departures', true)::jsonb is distinct from (
+    select coalesce(jsonb_agg(jsonb_build_array(h.id, h.created_by, h.xmin::text,
+      array(select m.user_id from public.household_members m
+            where m.household_id = h.id order by m.user_id)) order by h.id), '[]'::jsonb)
+    from public.households h where not exists (
       select from public.household_members m
       where m.household_id = h.id and m.user_id = h.created_by
     )
+  ) or exists (
+    select from public.households h where not exists (
+      select from public.household_members m where m.household_id = h.id
+    )
   ) then
-    raise exception 'Unmatched creator. Hold for reconciliation';
+    raise exception 'Unmatched creator baseline missing, changed or empty household';
   end if;
   grant execute on function public.create_household_once(uuid,text,text,text) to authenticated;
 end

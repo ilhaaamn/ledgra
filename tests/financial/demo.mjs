@@ -106,7 +106,8 @@ export async function startDemo() {
     }
     sql(readFileSync(new URL(file, migrations)))
   }
-  sql(readFileSync(new URL("../operations/release-household-creation.sql", migrations)))
+  const release = readFileSync(new URL("../operations/release-household-creation.sql", migrations), "utf8")
+  sql(`begin; set local ledgra.verified_departures = '[]';\n${release}\ncommit;`)
   const rest = await endpoint(start("postgrest/postgrest:v12.2.12", {
     PGRST_DB_URI: uri, PGRST_DB_ANON_ROLE: "anon", PGRST_JWT_SECRET: secret,
   }, "--network", network), 3000, "/")

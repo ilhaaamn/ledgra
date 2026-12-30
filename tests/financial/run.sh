@@ -45,7 +45,8 @@ for cycle in 1 2; do
   echo "Financial fixture cycle $cycle"
   supabase start -x studio,edge-runtime,logflare,vector,realtime,imgproxy,storage-api,mailpit,postgres-meta >/dev/null
   # Explicit release is separate from the closed migration.
-  docker exec -i "supabase_db_$project" psql -U postgres -v ON_ERROR_STOP=1 < "$root/supabase/operations/release-household-creation.sql"
+  docker exec -i "supabase_db_$project" psql -U postgres -v ON_ERROR_STOP=1 --single-transaction \
+    -c "set local ledgra.verified_departures = '[]'" -f - < "$root/supabase/operations/release-household-creation.sql"
   supabase status -o json | TZ=UTC node "$root/tests/financial/fixtures.mjs" "$project" > "result-$cycle"
   cat "result-$cycle"
   if [ "$cycle" = 1 ]; then stop_project; fi

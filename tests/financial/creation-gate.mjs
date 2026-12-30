@@ -58,6 +58,9 @@ begin
   insert into public.households(name,created_by,invite_code)
     values ('Pending',actor,'PEND1234') returning id into pending;
   ${reject}
+  -- No empty household remains. Only the additional unmatched identity blocks release.
+  insert into public.household_members(household_id,user_id) values (pending,survivor);
+  ${reject}
   insert into public.household_members(household_id,user_id) values (pending,actor);
   ${gate(false)}
   execute $script$${release}$script$;

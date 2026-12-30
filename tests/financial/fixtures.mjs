@@ -71,8 +71,26 @@ async function join(member, owner) {
     .eq("id", owner.household_id).single())
   assert.deepEqual(await householdActions(member).joinHousehold(row.invite_code), { success: true })
 }
-const created = await householdActions(b).createHousehold("Household B", crypto.randomUUID(), b.user_id)
+const creationId = crypto.randomUUID()
+const createB = () => householdActions(b).createHousehold("Household B", creationId, b.user_id)
+const created = await createB()
 assert.ok(created.householdId, created.error)
+// Each psql invocation is a separate session after the real RPC committed.
+const checkReceipt = () => transactionAccess(`do $$ begin
+  if not exists (select from private.household_creations
+    where actor = '${b.user_id}' and request_id = '${creationId}'
+      and requested_name = 'Household B' and household_id = '${created.householdId}')
+  then raise exception 'Committed creation receipt missing or changed'; end if;
+end $$;`)
+const gateScript = action => readFileSync(
+  new URL(`../../supabase/operations/${action}-household-creation.sql`, import.meta.url), "utf8")
+checkReceipt()
+transactionAccess(gateScript("pause"))
+assert.ok((await createB()).error)
+checkReceipt()
+transactionAccess(`begin; set local ledgra.verified_departures = '[]';\n${gateScript("release")}\ncommit;`)
+assert.deepEqual(await createB(), created)
+console.log("Committed creation receipt survived pause and replay")
 b.household_id = created.householdId
 const shared = await signup("shared")
 const { db } = shared

@@ -68,3 +68,19 @@ posting so the test can observe database lock contention. The suite checks
 old-client rejection, forged requests, late callbacks, ambiguous historical
 links, balances, Activity, BHD/USD conversion and replay after deletion.
 See [approval and recovery](../../docs/receipt-approval.md).
+
+Both runners execute `creation-gate.mjs` against the closed migration before
+releasing the RPC for the financial fixtures. The regression uses the actual
+operator scripts inside a rolled-back transaction. It checks a documented
+departure, missing approval, an additional incomplete household, membership
+completion, stale service-role writes, explicit release, pause and reopening.
+It models the gap between requests and does not prove a live deployment drain.
+
+For two disposable Docker runs without the Supabase CLI, run from the root
+with the demo images installed. Compare the closing totals and JSON summaries.
+
+```sh
+for cycle in 1 2; do
+  printf 'seed\ninspect\ntest\nreset\n' | npm run demo:financial || exit 1
+done
+```

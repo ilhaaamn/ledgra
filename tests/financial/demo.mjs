@@ -106,6 +106,8 @@ export async function startDemo() {
     }
     sql(readFileSync(new URL(file, migrations)))
   }
+  sql(execFileSync(process.execPath, [new URL("creation-gate.mjs", import.meta.url).pathname]))
+  console.log("Household creation gate regression passed")
   const release = readFileSync(new URL("../operations/release-household-creation.sql", migrations), "utf8")
   sql(`begin; set local ledgra.verified_departures = '[]';\n${release}\ncommit;`)
   const rest = await endpoint(start("postgrest/postgrest:v12.2.12", {

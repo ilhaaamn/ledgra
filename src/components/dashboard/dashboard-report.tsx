@@ -21,14 +21,18 @@ import type { EnvelopeSpend } from "@/modules/budgeting/queries"
 import type { TrendPoint } from "@/modules/reporting/queries"
 
 export function DashboardReport({
-  code, totals, envelopes, trend, recent,
+  householdId, code, totals, envelopes, trend, recent,
 }: {
+  householdId?: string
   code: string
   totals: { income: number; expense: number; net: number }
   envelopes: EnvelopeSpend[]
   trend: TrendPoint[]
   recent: Transaction[]
 }) {
+  const prefix = householdId ? `/${householdId}` : ""
+  const activity = prefix + "/transactions"
+  const budgets = prefix + "/envelopes"
   const decimals = decimalsFor(code)
   const fmt = (m: number) => formatMoney(m, code, decimals)
   const breakdown = envelopes
@@ -58,13 +62,15 @@ export function DashboardReport({
         ) : (
           <Card className="flex items-center justify-center">
             <CardContent className="text-muted-foreground py-12 text-center text-sm">
-              No spending recorded for this range yet.
+              No spending by envelope to show for this range.{" "}
+              <Link className="underline" href={activity}>Review activity</Link>
             </CardContent>
           </Card>
         )}
       </div>
 
       <RecentTransactions
+        activity={activity}
         transactions={recent}
         envelopes={envelopes}
         currency={code}
@@ -78,15 +84,15 @@ export function DashboardReport({
             <CardDescription>Spending against monthly limits</CardDescription>
           </div>
           <Button asChild variant="outline" size="sm">
-            <Link href="/envelopes">Manage</Link>
+            <Link href={budgets}>Manage</Link>
           </Button>
         </CardHeader>
         <CardContent className="grid gap-5">
           {envelopes.length === 0 ? (
             <div className="text-muted-foreground py-8 text-center text-sm">
               No envelopes yet.{" "}
-              <Link href="/envelopes" className="text-primary underline">
-                Create your first envelope
+              <Link href={budgets} className="text-primary underline">
+                {householdId ? "Create your first envelope" : "Choose a household in Envelopes"}
               </Link>
               .
             </div>

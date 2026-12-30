@@ -1,5 +1,6 @@
 "use client"
 
+import { StarterDialog } from "@/modules/budgeting/starter-dialog"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
@@ -176,6 +177,7 @@ export function Setup({ profile, households, scope, wallets, envelopes }: Props)
         </>}
         {ledger && (step === "Wallet" || step === "Envelopes") && <>
           <p>{step === "Wallet" ? "Wallets hold money. New cash wallets are private." : "A monthly spending limit does not move money."} Choose existing items when you record the expense.</p>
+          {step === "Envelopes" && <StarterDialog key={ledger.id} ledger={ledger} account={profile.id} names={resources.map(e => e.name)} />}
           {resources.length > 0 && <ul className="list-inside list-disc">{resources.map(r => <li key={r.id}>{r.name}</li>)}</ul>}
           {resources.length > 0 && <Button onClick={() => advance()}>Use existing {step === "Wallet" ? "wallet" : "envelopes"}</Button>}
           {step === "Wallet" && ledger.currency_code !== profile.default_currency

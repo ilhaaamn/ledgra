@@ -487,6 +487,44 @@ await checkPayments({ a, b, shared, walletA, walletB, privateA, privateDebt,
 const { checkReceipts } = await import("../../src/modules/receipts/tests/receipts.mjs")
 await checkReceipts({ a, b, c, shared, walletA, walletB, privateA, own, envelope,
   foreignEnvelope, result, denied, insert, dates, money, project })
+// Dedicated account keeps the financial baseline independent of template writes.
+const starter = await signup("starter")
+const { applyStarter } = loadLibrary("../modules/budgeting/apply-starter", {
+  ...starter.modules, "@/lib/money": money, "./starter": loadLibrary("../modules/budgeting/starter"),
+  "node:crypto": await import("node:crypto"), "next/cache": { revalidatePath() {} },
+})
+const save = (...names) => applyStarter(starter.user_id, starter.household_id, "BHD",
+  names.map(name => ({ name, limit: "12.345" })))
+const categories = () => result(starter.db.from("envelopes").select("*"))
+const cash = async () => Promise.all(["wallets", "transactions"].map(table =>
+  result(starter.db.from(table).select("*"))))
+const beforeStarter = await cash()
+const row = [{ name: "Transport", limit: "10" }]
+await assert.rejects(applyStarter(starter.user_id, a.household_id, "BHD", row))
+await assert.rejects(applyStarter(a.user_id, starter.household_id, "BHD", row))
+await assert.rejects(applyStarter(starter.user_id, starter.household_id, "USD", row))
+await assert.rejects(save("Rent", " ＲＥＮＴ "))
+await assert.rejects(applyStarter(starter.user_id, starter.household_id, "BHD",
+  [{ name: "Limit", limit: "0.0001" }]))
+assert.equal((await categories()).length, 0)
+const groups = [["Rent", "Food shop"], ["Books", " food  SHOP "]]
+await Promise.allSettled(groups.map(names => save(...names)))
+for (const names of groups) await save(...names)
+assert.equal(await save("Rent", "Books", "Food shop"), 0)
+const saved = await categories()
+assert.equal(saved.length, 3)
+assert.ok(saved.every(e => e.monthly_limit_minor === 12345 && e.household_id === starter.household_id))
+await result(starter.db.from("envelopes").update({ name: "Housing", monthly_limit_minor: 20000 })
+  .eq("name", "Rent").select().single())
+await result(starter.db.from("envelopes").update({ archived_at: new Date().toISOString() })
+  .eq("name", "Books").select().single())
+await assert.rejects(save("Rent", "Other"))
+await assert.rejects(save("Books"))
+assert.equal(await save("housing"), 0)
+assert.equal((await categories()).length, 3)
+assert.equal((await categories()).find(e => e.name === "Housing").monthly_limit_minor, 20000)
+assert.deepEqual(await cash(), beforeStarter)
+console.log("Starter overlap, replay, collisions, scope and cash invariants passed")
 
 if (demo) {
   await demo.prompt("reset")

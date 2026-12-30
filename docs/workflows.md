@@ -45,7 +45,7 @@ node --experimental-strip-types --input-type=module -e 'import {formatMoney} fro
 2. Compare [Debts](../src/app/%28app%29/debts/page.tsx) via [getDebts](../src/modules/debts/queries.ts) with [Activity](../src/app/%28app%29/transactions/page.tsx). A 12.345 BHD payment against 50.000 BHD leaves 37.655 BHD and one expense. After a lost reply, check both. A same-tab retry with the same ID, actor, debt, amount, wallet and instant returns the existing transaction ID. Changed payment details or a reversed request fail. A new ID represents another request.
 3. In Activity, the [delete dialog](../src/modules/ledger/ui/delete-transaction-dialog.tsx) passes both IDs to [deleteTransaction](../src/app/%28app%29/transactions/actions.ts). For a debt payment it invokes [reverse_debt_payment](../supabase/migrations/20261229000000_atomic_debt_payments.sql). The function removes the matching expense, restores the balance and marks the private payment reversed. Reload both pages. With no intervening changes, the expense disappears and 50.000 BHD remains.
 
-**If reversal is repeated**, the function returns without restoring twice. Missing payment history requires reconciliation. See the [payment fixtures](../tests/financial/payments.mjs) and [debt guide](debt-payments.md).
+**If reversal is repeated**, the function returns without restoring twice. Missing payment history requires reconciliation. See the [payment fixtures](../src/modules/debts/tests/payments.mjs) and [debt guide](debt-payments.md).
 
 ## Chat confirmation
 

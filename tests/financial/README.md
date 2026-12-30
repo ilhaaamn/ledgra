@@ -53,7 +53,7 @@ rejoining without restoring prior shares. See [household permissions](../../docs
 
 ## Debt payment checks
 
-Each clean cycle runs [payments.mjs](payments.mjs) with signed-in clients. It
+Each clean cycle runs [payments.mjs](../../src/modules/debts/tests/payments.mjs) with signed-in clients. It
 checks BHD and USD through server actions, Activity and wallet readers,
 concurrent requests, retries, installments, edit restrictions and ordinary
 deletion. A disposable trigger raises an error on the debt update after the
@@ -62,7 +62,7 @@ in a finally block. See [payment and recovery rules](../../docs/debt-payments.md
 
 ## Receipt approval checks
 
-[receipts.mjs](receipts.mjs) exercises ordinary authenticated RPC calls and
+[receipts.mjs](../../src/modules/receipts/tests/receipts.mjs) exercises ordinary authenticated RPC calls and
 the real server action. A disposable trigger fails a later split, then delays
 posting so the test can observe database lock contention. The suite checks
 old-client rejection, forged requests, late callbacks, ambiguous historical

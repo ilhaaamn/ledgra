@@ -39,6 +39,11 @@ export function loadLedger(imports) {
 
 export function loadPostingAction(domain, imports) {
   const dependencies = { ...imports, "@/modules/ledger": loadLedger(imports) }
+  if (domain === "debts" || domain === "wallets") {
+    dependencies[`@/modules/${domain}/rules`] = loadLibrary(`../modules/${domain}/rules`, {
+      "@/lib/dates": imports["@/lib/dates"], "@/lib/money": imports["@/lib/money"],
+    })
+  }
   if (domain === "receipts") {
     dependencies["@/modules/receipts/rules"] = loadLibrary("../modules/receipts/rules", {
       "@/modules/ledger/rules": loadLibrary("../modules/ledger/rules", { zod: { z }, ...imports }),

@@ -23,16 +23,20 @@ Activity orders dated entries by `occurred_at` descending and excludes rows with
 
 Path revalidation asks pages to refresh. To verify the outcome, follow the [four walkthroughs](workflows.md) to the persisted data each page reads.
 
-## Follow the owner across directories
+## Start in the owning module
 
-Activity, chat, household selection, receipt, debt and wallet UI live under `src/modules/<owner>/ui`, server actions under `src/app/(app)`, and rules and queries under `src/modules`. Tests live in [tests](../tests/). Use the row for a workflow to find its parts.
+Each workflow below has a `ui/` and a `tests/` directory beside its rules or queries. Next.js pages resolve routes. Server actions keep session checks, save order and path revalidation. Follow the action import in a dialog to see which module receives the authenticated client. The [top-level tests](../tests/) preserve the Node discovery command, provide the shared loader and run the disposable financial services.
 
-| UI | Validation | Persistence or reader | Checks |
+| Workflow and UI | Validation | Persistence or next reader | Tests |
 | --- | --- | --- | --- |
-| [Activity](../src/modules/ledger/ui/activity-screen.tsx) | [Scope](../src/modules/households/scope.ts) chooses a destination only for a sole ledger | [Membership lookup](../src/modules/households/queries.ts) and [transaction reader](../src/modules/ledger/queries.ts) | [Scopes](../tests/financial-scope.test.mjs) and [screen](../tests/activity-screen.test.mjs) |
-| [Manual entry](../src/modules/ledger/ui/transaction-dialog.tsx) and [chat confirmation](../src/modules/assistant/ui/transaction-confirmation-card.tsx) | [Proposal](../src/modules/assistant/proposal.ts) checks the assistant input. [Posting rules](../src/modules/ledger/rules.ts) validate the submitted transaction | [Ledger service](../src/modules/ledger/index.ts) calls the transaction insert | [Manual saves](../tests/manual-transaction.test.mjs) and [chat fixtures](../tests/financial/fixtures.mjs) |
-| [Receipt approval](../src/modules/receipts/ui/receipt-approval-form.tsx) | [Allocation rules](../src/modules/receipts/rules.ts) use ledger amounts and dates | [Receipt action](../src/app/%28app%29/receipts/actions.ts) calls the ledger approval RPC | [Approval and replay](../tests/financial/receipts.mjs) |
-| [Debts](../src/modules/debts/ui/) and [wallets](../src/modules/wallets/ui/) | [Shared day parser](../src/lib/dates.ts) accepts day numbers 1–28 | [Debt actions](../src/app/%28app%29/debts/actions.ts) and [wallet actions](../src/app/%28app%29/wallets/actions.ts) | [Day boundaries](../tests/shared-boundaries.test.mjs) and [payments](../tests/financial/payments.mjs) |
+| [Household switcher](../src/modules/households/ui/household-switcher.tsx) | [Scope](../src/modules/households/scope.ts) selects a default destination only for a sole ledger | [Membership queries](../src/modules/households/queries.ts) resolve access | [Empty and denied selections](../src/modules/households/tests/financial-scope.test.mjs) |
+| [Activity](../src/modules/ledger/ui/activity-screen.tsx) and [manual entry](../src/modules/ledger/ui/transaction-dialog.tsx) | [Posting rules](../src/modules/ledger/rules.ts) | [Ledger service](../src/modules/ledger/index.ts) calls the [insert and reader](../src/modules/ledger/queries.ts) | [Screen](../src/modules/ledger/tests/activity-screen.test.mjs) and [manual saves](../src/modules/ledger/tests/manual-transaction.test.mjs) |
+| [Chat confirmation](../src/modules/assistant/ui/transaction-confirmation-card.tsx) | [Proposal schema](../src/modules/assistant/proposal.ts) supplies the [AI tool](../src/modules/assistant/tools.ts) | Only confirmation or an explicit editor save calls the [manual action](../src/app/%28app%29/transactions/actions.ts). The assistant owns no financial writer. | [Proposal checks](../src/modules/assistant/tests/proposal.test.mjs) and [simulated chat](../src/modules/assistant/tests/chat.mjs) |
+| [Receipt review](../src/modules/receipts/ui/receipt-approval-form.tsx) | [Allocation rules](../src/modules/receipts/rules.ts) use ledger amounts and dates | [Receipt queries](../src/modules/receipts/queries.ts) fetch the household receipt. The [action](../src/app/%28app%29/receipts/actions.ts) submits one ledger approval RPC. | [Allocation checks](../src/modules/receipts/tests/rules.test.mjs) and [replay](../src/modules/receipts/tests/receipts.mjs) |
+| [Debts](../src/modules/debts/ui/debts-screen.tsx) | [Debt form](../src/modules/debts/rules.ts) | [Debt queries](../src/modules/debts/queries.ts) save the plan. [Payment actions](../src/app/%28app%29/debts/actions.ts) use the ledger RPC. | [Form](../src/modules/debts/tests/rules.test.mjs) and [payments](../src/modules/debts/tests/payments.mjs) |
+| [Wallets](../src/modules/wallets/ui/wallets-screen.tsx) | [Wallet form](../src/modules/wallets/rules.ts) shares the [day parser](../src/lib/dates.ts) with debts | [Wallet queries](../src/modules/wallets/queries.ts) save settings and derive balances | [Card limits](../src/modules/wallets/tests/rules.test.mjs) and [balance fixtures](../tests/financial/fixtures.mjs) |
+
+[Envelope screens](../src/components/envelopes/) still use [budgeting queries](../src/modules/budgeting/queries.ts). [Dashboard charts](../src/components/dashboard/) use [reporting queries](../src/modules/reporting/queries.ts). Both retain their existing feature directories.
 
 ```mermaid
 flowchart LR

@@ -1,5 +1,6 @@
 "use server"
 
+import { insertReceipt, getReceiptForApproval, getReceiptPaths, deleteReceiptRow } from "@/modules/receipts/queries"
 import { prepareReceipt } from "@/modules/receipts/rules"
 import { postReceipt } from "@/modules/ledger"
 import { revalidatePath } from "next/cache"
@@ -10,11 +11,7 @@ import { requireUser } from "@/modules/identity/queries"
 export async function registerReceipt(householdId: string, storagePaths: string[]) {
   const { supabase, user } = await requireUser()
   const ledger = await requireLedger(householdId)
-  const { data, error } = await supabase
-    .from("receipts")
-    .insert({ user_id: user.id, household_id: householdId, currency_code: ledger.currency_code, storage_paths: storagePaths, status: "pending" })
-    .select("id")
-    .single()
+  const { data, error } = await insertReceipt(supabase, user.id, householdId, ledger.currency_code, storagePaths)
   if (error) throw new Error(error.message)
 
   await triggerProcessing(data.id)
@@ -45,8 +42,7 @@ export async function approveReceipt(householdId: string, formData: FormData) {
   const receiptId = String(formData.get("receipt_id"))
   const merchant = String(formData.get("merchant") ?? "")
   const ledger = await requireLedger(householdId)
-  const { data: receipt } = await supabase.from("receipts").select("currency_code, status, raw_ai")
-    .eq("id", receiptId).eq("household_id", householdId).single()
+  const { data: receipt } = await getReceiptForApproval(supabase, receiptId, householdId)
   const { totalMinor, occurredAtIso, rows } = prepareReceipt(ledger, receipt, formData)
 
   const { data, error } = await postReceipt(supabase, {
@@ -72,15 +68,11 @@ export async function approveReceipt(householdId: string, formData: FormData) {
 export async function discardReceipt(formData: FormData) {
   const { supabase } = await requireUser()
   const receiptId = String(formData.get("receipt_id"))
-  const { data: receipt } = await supabase
-    .from("receipts")
-    .select("storage_paths")
-    .eq("id", receiptId)
-    .single()
+  const { data: receipt } = await getReceiptPaths(supabase, receiptId)
 
   if (receipt?.storage_paths?.length) {
     await supabase.storage.from("receipts").remove(receipt.storage_paths)
   }
-  await supabase.from("receipts").delete().eq("id", receiptId)
+  await deleteReceiptRow(supabase, receiptId)
   revalidatePath("/receipts")
 }

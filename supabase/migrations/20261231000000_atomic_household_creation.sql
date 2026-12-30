@@ -1,3 +1,9 @@
+-- One statement even under autocommit. No API role sees default EXECUTE.
+do $cutover$
+begin
+  lock table public.households in share row exclusive mode nowait;
+  revoke insert on public.households from service_role, authenticated;
+
 -- A receipt survives household deletion. It never confers membership.
 create table private.household_creations (
   actor uuid not null references auth.users(id) on delete cascade,
@@ -58,5 +64,14 @@ begin
   return target::text;
 end;
 $$;
-revoke all on function public.create_household_once(uuid,text,text,text) from public, anon, service_role;
-grant execute on function public.create_household_once(uuid,text,text,text) to authenticated;
+  revoke execute on function public.create_household_once(uuid,text,text,text)
+    from public, anon, service_role, authenticated;
+  if exists (
+    select from unnest(array['anon','authenticated','service_role']) as roles(r)
+    where has_any_column_privilege(r, 'public.households', 'INSERT')
+       or has_function_privilege(r, 'public.create_household_once(uuid,text,text,text)', 'EXECUTE')
+  ) then
+    raise exception 'Creation fence ineffective. Cutover aborted';
+  end if;
+end
+$cutover$;

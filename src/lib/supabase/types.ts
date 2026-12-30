@@ -197,6 +197,10 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      create_household_once: {
+        Args: { p_request: string; p_name: string | null }
+        Returns: string
+      }
       approve_receipt: {
         Args: {
           p_household: string

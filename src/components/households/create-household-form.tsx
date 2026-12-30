@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { toast } from "sonner"
 
-import { createHousehold } from "@/app/(app)/households/actions"
+import { submitHousehold } from "@/modules/households/ui/submit-household"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -31,7 +31,7 @@ const schema = z.object({
 
 type Values = z.infer<typeof schema>
 
-export function CreateHouseholdForm() {
+export function CreateHouseholdForm({ account }: { account: string }) {
   const [pending, startTransition] = useTransition()
   const router = useRouter()
 
@@ -42,7 +42,7 @@ export function CreateHouseholdForm() {
 
   function onSubmit(values: Values) {
     startTransition(async () => {
-      const result = await createHousehold(values.name)
+      const result = await submitHousehold(account, values.name)
       if (result && "error" in result) {
         toast.error(result.error)
       } else if (result && "householdId" in result) {

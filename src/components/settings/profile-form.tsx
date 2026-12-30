@@ -62,7 +62,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
     formData.set("default_currency", values.defaultCurrency)
     formData.set("timezone", values.timezone)
 
-    const result = await updateProfile(formData)
+    const result = await updateProfile(formData, profile.id)
     if (result?.error) {
       toast.error(result.error)
       return

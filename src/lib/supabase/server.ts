@@ -33,8 +33,7 @@ export async function createClient() {
  * Creates a Supabase client using the service role key.
  * This client bypasses Row Level Security (RLS).
  *
- * Use only for trusted server operations such as household creation and
- * invite redemption after authentication and explicit authorization.
+ * Use only for trusted server operations such as invite redemption after authentication and explicit authorization.
  */
 export function createAdminClient() {
   return createSupabaseClient<Database>(

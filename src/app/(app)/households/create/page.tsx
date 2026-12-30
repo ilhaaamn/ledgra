@@ -1,6 +1,8 @@
+import { requireUser } from "@/modules/identity/queries"
 import { CreateHouseholdForm } from "@/components/households/create-household-form"
 
-export default function CreateHouseholdPage() {
+export default async function CreateHouseholdPage() {
+  const { user } = await requireUser()
   return (
     <div className="mx-auto max-w-md space-y-6">
       <div>
@@ -10,7 +12,7 @@ export default function CreateHouseholdPage() {
         </p>
       </div>
 
-      <CreateHouseholdForm />
+      <CreateHouseholdForm account={user.id} />
     </div>
   )
 }

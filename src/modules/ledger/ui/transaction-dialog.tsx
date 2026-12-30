@@ -67,6 +67,7 @@ export function TransactionDialog({
   households,
   envelopes,
   wallets,
+  setup,
   currencyCode: initialCode,
   trigger,
 }: {
@@ -76,6 +77,7 @@ export function TransactionDialog({
   wallets: Wallet[]
   decimals: number
   currencyCode: string
+  setup?: { account: string; onExpenseSaved: () => void }
   trigger: React.ReactNode
 }) {
   const [open, setOpen] = useState(false)
@@ -106,6 +108,7 @@ export function TransactionDialog({
     saving.current = true
     startTransition(async () => {
       const fd = new FormData()
+      if (setup) fd.set("setup_account", setup.account)
       fd.set("currency_code", currencyCode)
       fd.set("type", values.type)
       fd.set("amount", values.amount)
@@ -130,6 +133,7 @@ export function TransactionDialog({
         toast.success("Transaction added")
         form.reset()
         setOpen(false)
+        if (values.type === "expense") setup?.onExpenseSaved()
       } catch {
         toast.error("Save unconfirmed. Check Activity before retrying.")
       } finally {
@@ -171,7 +175,7 @@ export function TransactionDialog({
                       </FormControl>
                       <SelectContent>
                         <SelectItem value="expense">Expense</SelectItem>
-                        <SelectItem value="income">Income</SelectItem>
+                        {!setup && <SelectItem value="income">Income</SelectItem>}
                       </SelectContent>
                     </Select>
                     <FormMessage />

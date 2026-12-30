@@ -23,8 +23,9 @@ function parseMainCategory(value: string): EnvelopeMainCategory {
     : "spending"
 }
 
-export async function createEnvelope(householdId: string, formData: FormData) {
+export async function createEnvelope(householdId: string, formData: FormData, account?: string) {
   const { supabase, user } = await requireUser()
+  if (account !== undefined && account !== user.id) throw new Error("Reload setup")
   const ledger = await requireLedger(householdId)
   if (formData.has("currency_code") && formData.get("currency_code") !== ledger.currency_code)
     throw new Error("Incompatible currency")

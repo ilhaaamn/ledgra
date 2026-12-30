@@ -25,7 +25,7 @@ Demo reset only discards the demo. It cannot undo a deployed migration.
    also reject an envelope, debt or receipt from another household.
    See [permissions and revocation](household-permissions.md). A service-role
    client bypasses RLS. Keep it server-side and test access with ordinary users.
-3. Use the database functions for multi-row writes. [record_debt_payment and
+3. Use the database functions for multi-row writes. [Household creation](guided-setup.md) commits initial membership and a private retry record with the household. [record_debt_payment and
    reverse_debt_payment](../supabase/migrations/20261229000000_atomic_debt_payments.sql)
    update payment history and debt progress together. [approve_receipt](../supabase/migrations/20261230000000_atomic_receipt_approval.sql)
    commits the receipt and its split rows together. Follow the [payment](debt-payments.md)

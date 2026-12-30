@@ -1,3 +1,4 @@
+import { SetupPrompt } from "@/modules/setup/prompt"
 import { Plus } from "lucide-react"
 import Link from "next/link"
 
@@ -66,6 +67,8 @@ export default async function DashboardPage({
           </Button>
         </div>
       </div>
+
+      <SetupPrompt key={user.id} userId={user.id} scope={household} />
 
       {groupByCurrency(selected).map(([currency, ledgers]) => (
         <CurrencyReport key={currency} ledgers={ledgers} from={from} to={to} />

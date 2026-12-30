@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 import { toast } from "sonner"
 
-import { createHousehold, joinHousehold } from "@/app/(app)/households/actions"
+import { submitHousehold } from "./submit-household"
+import { joinHousehold } from "@/app/(app)/households/actions"
 import { cn } from "@/lib/utils"
 import type { Household } from "@/lib/supabase/types"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -50,9 +51,11 @@ function householdInitial(name: string) {
 }
 
 function CreateHouseholdDialog({
+  account,
   open,
   onOpenChange,
 }: {
+  account: string
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -64,7 +67,7 @@ function CreateHouseholdDialog({
     e.preventDefault()
     if (!name.trim()) return
     startTransition(async () => {
-      const result = await createHousehold(name.trim())
+      const result = await submitHousehold(account, name.trim())
       if (result && "error" in result) {
         toast.error(result.error)
       } else if (result && "householdId" in result) {
@@ -157,10 +160,12 @@ function JoinHouseholdDialog({
 }
 
 export function HouseholdSwitcher({
+  account,
   households,
   currentHouseholdId,
   currentSubPath = "",
 }: {
+  account: string
   households: Household[]
   currentHouseholdId: string | null
   currentSubPath?: string
@@ -265,7 +270,7 @@ export function HouseholdSwitcher({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <CreateHouseholdDialog open={dialogOpen} onOpenChange={setDialogOpen} />
+      <CreateHouseholdDialog account={account} open={dialogOpen} onOpenChange={setDialogOpen} />
       <JoinHouseholdDialog open={joinDialogOpen} onOpenChange={setJoinDialogOpen} />
     </>
   )

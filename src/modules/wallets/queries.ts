@@ -107,10 +107,10 @@ export async function getWalletsWithBalance(): Promise<WalletBalance[]> {
   })
 }
 
-export function insertWallet(supabase: Client, userId: string, code: string, values: Values) {
+export function insertWallet(supabase: Client, userId: string, code: string, values: Values, id?: string) {
   return supabase
     .from("wallets")
-    .insert({ user_id: userId, currency_code: code, ...values })
+    .insert({ ...(id ? { id } : {}), user_id: userId, currency_code: code, ...values })
 }
 
 export function getWalletCurrency(supabase: Client, id: string) {

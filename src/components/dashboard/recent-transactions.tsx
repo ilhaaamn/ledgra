@@ -22,11 +22,13 @@ function formatShortDate(iso: string, timeZone?: string) {
 }
 
 export function RecentTransactions({
+  activity,
   transactions,
   envelopes,
   currency,
   decimals,
 }: {
+  activity: string
   transactions: Transaction[]
   envelopes: { id: string; name: string }[]
   currency: string
@@ -51,7 +53,7 @@ export function RecentTransactions({
           <CardDescription>Your latest income and expenses</CardDescription>
         </div>
         <Button asChild variant="outline" size="sm">
-          <Link href="/transactions">View all</Link>
+          <Link href={activity}>View all</Link>
         </Button>
       </CardHeader>
       <CardContent>
@@ -60,7 +62,8 @@ export function RecentTransactions({
             <div className="bg-lilac text-ink border-2 shadow-press flex size-11 items-center justify-center rounded-full">
               <Inbox className="size-5" />
             </div>
-            <p className="text-sm">No transactions yet.</p>
+            <p className="text-sm">No transactions in this range.{" "}
+              <Link className="underline" href={activity}>Open activity</Link></p>
           </div>
         ) : (
           <ul className="divide-foreground/10 divide-y">

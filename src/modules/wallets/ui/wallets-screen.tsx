@@ -1,3 +1,4 @@
+import { MoneyHelp } from "@/components/money-help"
 import {
   Banknote,
   CreditCard,
@@ -75,6 +76,8 @@ export async function WalletsScreen() {
         />
       </div>
 
+      <MoneyHelp />
+
       {wallets.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center gap-3 py-16 text-center">
@@ -84,7 +87,7 @@ export async function WalletsScreen() {
             <div className="space-y-1">
               <p className="font-medium">No wallets yet</p>
               <p className="text-muted-foreground text-sm">
-                Add cash, bank, or credit card sources to track your balances.
+                Start with the balance of a bank account or the cash you have on hand.
               </p>
             </div>
             <WalletDialog

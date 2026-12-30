@@ -1,3 +1,4 @@
+import { MoneyHelp } from "@/components/money-help"
 import Link from "next/link"
 
 import { DashboardReport } from "@/components/dashboard/dashboard-report"
@@ -51,7 +52,9 @@ export default async function HouseholdDashboardPage({
         </div>
       </div>
 
+      <MoneyHelp />
       <DashboardReport
+        householdId={household.id}
         code={household.currency_code}
         totals={totals}
         envelopes={envelopes}

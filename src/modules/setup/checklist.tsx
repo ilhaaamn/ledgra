@@ -1,5 +1,6 @@
 "use client"
 
+import { MoneyHelp } from "@/components/money-help"
 import { StarterDialog } from "@/modules/budgeting/starter-dialog"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -126,6 +127,7 @@ export function Setup({ profile, households, scope, wallets, envelopes }: Props)
         <h1 className="text-3xl font-extrabold tracking-tight">Guided setup</h1>
         <p className="text-sm text-muted-foreground">Progress stays in this browser. Reopen setup from Settings.</p>
       </header>
+      <MoneyHelp />
       {unavailable && <p role="alert">Browser storage unavailable. Progress may be lost and creation is disabled.</p>}
       <ol className="flex flex-wrap gap-2 text-xs">
         {steps.map((label, i) => <li key={label} aria-current={i === index ? "step" : undefined}

@@ -1,3 +1,5 @@
+import Link from "next/link"
+import { MoneyHelp } from "@/components/money-help"
 import { StarterDialog } from "@/modules/budgeting/starter-dialog"
 import { requireUser } from "@/modules/identity/queries"
 import { Pencil, Plus, Trash2, Wallet } from "lucide-react"
@@ -49,7 +51,7 @@ export async function EnvelopesScreen({
   const ledger = selectedHouseholdId === undefined
     ? soleLedger(households)
     : households.find(h => h.id === selectedHouseholdId)
-  if (!households.length || (selectedHouseholdId !== undefined && !ledger)) return <p>Select a household with a verified currency.</p>
+  if (!households.length || (selectedHouseholdId !== undefined && !ledger)) return <p>Select a household with a verified currency. <Link href="/households" className="underline">View households</Link></p>
   const envelopes = await getEnvelopesWithSpend(undefined, readScope(selectedHouseholdId))
   const code = ledger?.currency_code ?? ""
   const decimals = decimalsFor(code)
@@ -84,6 +86,8 @@ export async function EnvelopesScreen({
         </div>
       </div>
 
+      <MoneyHelp />
+
       {envelopes.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center gap-3 py-16 text-center">
@@ -93,7 +97,7 @@ export async function EnvelopesScreen({
             <div className="space-y-1">
               <p className="font-medium">No envelopes yet</p>
               <p className="text-muted-foreground text-sm">
-                Create envelopes to set monthly spending limits per category.
+                Set a monthly limit for a category. Your wallet balances stay the same.
               </p>
             </div>
             {ledger ? <EnvelopeDialog

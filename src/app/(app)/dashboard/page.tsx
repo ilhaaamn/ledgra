@@ -1,3 +1,4 @@
+import { MoneyHelp } from "@/components/money-help"
 import { SetupPrompt } from "@/modules/setup/prompt"
 import { Plus } from "lucide-react"
 import Link from "next/link"
@@ -68,16 +69,21 @@ export default async function DashboardPage({
         </div>
       </div>
 
+      <MoneyHelp />
+      {!selected.length && <p>Choose a household with a verified currency.{" "}
+        <Link href="/households" className="underline">View households</Link>
+      </p>}
       <SetupPrompt key={user.id} userId={user.id} scope={household} />
 
       {groupByCurrency(selected).map(([currency, ledgers]) => (
-        <CurrencyReport key={currency} ledgers={ledgers} from={from} to={to} />
+        <CurrencyReport key={currency} ledgers={ledgers} householdId={destination?.id} from={from} to={to} />
       ))}
     </div>
   )
 }
 
-async function CurrencyReport({ ledgers, from, to }: {
+async function CurrencyReport({ ledgers, householdId, from, to }: {
+  householdId?: string
   ledgers: Ledger[]
   from?: string
   to?: string
@@ -112,6 +118,7 @@ async function CurrencyReport({ ledgers, from, to }: {
     <div className="grid gap-4">
       <h2 className="text-lg font-semibold">{code} · {ledgers.map(h => h.name).join(", ")}</h2>
       <DashboardReport
+        householdId={householdId}
         code={code}
         totals={totals}
         envelopes={envelopes}

@@ -12,7 +12,7 @@ export function BalanceSummary({
   expense: string
 }) {
   const balances = [
-    { label: "Net balance", value: net, icon: Wallet, style: "col-span-2 bg-sun lg:col-span-1" },
+    { label: "Net for this period", value: net, icon: Wallet, style: "col-span-2 bg-sun lg:col-span-1" },
     { label: "Income", value: income, icon: ArrowUpRight, style: "bg-mint" },
     { label: "Spending", value: expense, icon: ArrowDownRight, style: "bg-bubblegum" },
   ]

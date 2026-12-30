@@ -5,15 +5,19 @@ import { revalidatePath } from "next/cache"
 import { requireUser } from "@/modules/identity/queries"
 import { createAdminClient } from "@/lib/supabase/server"
 
-export async function createHousehold(name: string | null, request: string, account: string) {
+export async function createHousehold(name: string | null, request: string, account: string,
+  preview?: { currency: string; zone: string },
+) {
   const { supabase, user } = await requireUser()
   if (account !== user.id) return { error: "Account changed. Reload before continuing." }
   if (name !== null && name.trim().length < 2) return { error: "Enter at least two characters." }
 
   const { data, error } = await supabase.rpc("create_household_once", {
     p_request: request, p_name: name,
+    p_currency: preview?.currency ?? null, p_zone: preview?.zone ?? null,
   })
   if (error || !data) return { error: "Creation unconfirmed. Check Households and retry the same request." }
+  if (data === "stale") return { error: "Profile defaults changed. Review the currency and timezone before submitting again." }
   if (data === "missing") return { missing: true }
   if (data === "conflict") return { error: "Request already used. Check Households." }
   if (data === "unavailable") return { unavailable: true }

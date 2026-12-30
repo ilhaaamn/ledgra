@@ -37,7 +37,8 @@ export function Setup({ profile, households, scope, wallets, envelopes }: Props)
   const current = reconcile(progress.status === "complete" ? initial : progress, eligible.map(h => h.id))
   const { step, household } = current
   const ledger = eligible.find(h => h.id === household)
-  const dashboard = ledger ? "/" + ledger.id + "/dashboard" : "/dashboard"
+  const origin = scope && eligible.length ? "/dashboard?household=" + encodeURIComponent(scope) : "/dashboard"
+  const dashboard = ledger ? "/" + ledger.id + "/dashboard" : origin
   const optional = step === "Wallet" || step === "Envelopes" || step === "Expense"
   const index = steps.indexOf(step)
 
@@ -70,7 +71,9 @@ export function Setup({ profile, households, scope, wallets, envelopes }: Props)
     const name = String(data.get("name") ?? "").trim()
     const code = String(data.get("code") ?? "").trim()
     run(async () => {
-      const result = code ? await joinHousehold(code, profile.id) : await submitHousehold(profile.id, name)
+      const result = code ? await joinHousehold(code, profile.id) : await submitHousehold(profile.id, name, {
+        currency: profile.default_currency, zone: profile.timezone,
+      })
       if ("error" in result) return setMessage(result.error)
       if (result.householdId) choose(result.householdId)
     })
@@ -193,7 +196,7 @@ export function Setup({ profile, households, scope, wallets, envelopes }: Props)
         </Button>}
         <Button disabled={pending} variant="ghost" onClick={() => {
           save({ ...current, status: "dismissed" })
-          router.push(dashboard)
+          router.push(scope ? origin : dashboard)
         }}>Dismiss setup</Button>
       </div>
     </section>

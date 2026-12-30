@@ -404,7 +404,11 @@ assert.deepEqual(await result(a.db.from("wallets").select().eq("id", own.id)), [
 await result(write({}))
 assert.ok((await householdActions(shared).joinHousehold("invalid-code")).error)
 const operation = crypto.randomUUID()
-const createControl = () => householdActions(a).createHousehold("Disposable control", operation, a.user_id)
+const stale = { currency: "USD", zone: "America/New_York" }
+const createControl = (preview = { currency: "BHD", zone: "Asia/Bahrain" }) =>
+  householdActions(a).createHousehold("Disposable control", operation, a.user_id, preview)
+assert.match((await createControl(stale)).error, /defaults changed/)
+assert.deepEqual(await householdActions(a).createHousehold(null, operation, a.user_id), { missing: true })
 transactionAccess("alter table public.household_members add constraint reject_fixture check (false) not valid")
 try {
   assert.ok((await createControl()).error)
@@ -418,6 +422,7 @@ try {
 }
 const [temporary, duplicate] = await Promise.all([createControl(), createControl()])
 assert.deepEqual(duplicate, temporary)
+assert.deepEqual(await createControl(stale), temporary)
 assert.deepEqual(await householdActions(a).createHousehold(null, operation, a.user_id), temporary)
 assert.ok((await householdActions(a).createHousehold("Changed", operation, a.user_id)).error)
 assert.ok(temporary.householdId)

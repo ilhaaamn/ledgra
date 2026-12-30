@@ -3,7 +3,7 @@
 import { createHousehold } from "@/app/(app)/households/actions"
 import { z } from "zod"
 
-export async function submitHousehold(account: string, name: string):
+export async function submitHousehold(account: string, name: string, preview?: { currency: string; zone: string }):
   Promise<{ error: string } | { householdId: string }> {
   const key = "ledgra:create-household:v1:" + account
   if (name.trim().length < 2) return { error: "Enter at least two characters." }
@@ -25,7 +25,7 @@ export async function submitHousehold(account: string, name: string):
             : "Previous household no longer available. No replacement was created." }
         }
       }
-      const result = await createHousehold(name, request, account)
+      const result = await createHousehold(name, request, account, preview)
       if (!result.householdId) return { error: result.error ?? "Check Households before retrying." }
       localStorage.removeItem(key)
       return { householdId: result.householdId }

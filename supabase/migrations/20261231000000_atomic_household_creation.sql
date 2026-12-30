@@ -10,7 +10,8 @@ alter table private.household_creations enable row level security;
 revoke all on private.household_creations from public, anon, authenticated, service_role;
 
 -- NULL name is a read-only status check after an interrupted response.
-create function public.create_household_once(p_request uuid, p_name text)
+create function public.create_household_once(p_request uuid, p_name text,
+  p_currency text, p_zone text)
 returns text language plpgsql security definer set search_path = '' as $$
 declare
   caller uuid := auth.uid();
@@ -35,6 +36,15 @@ begin
   end if;
   if p_name is null then return 'missing'; end if;
 
+  -- Check the displayed defaults only for a new operation. Hold them stable
+  -- until the ledger trigger has captured them. Older forms show no preview.
+  if p_currency is not null or p_zone is not null then
+    perform 1 from public.profiles
+      where id = caller and default_currency = p_currency and timezone = p_zone
+      for share;
+    if not found then return 'stale'; end if;
+  end if;
+
   -- Keep the eight alphanumeric characters used by the creation forms.
   -- The existing ledger trigger captures and freezes profile defaults.
   loop
@@ -48,5 +58,5 @@ begin
   return target::text;
 end;
 $$;
-revoke all on function public.create_household_once(uuid,text) from public, anon, service_role;
-grant execute on function public.create_household_once(uuid,text) to authenticated;
+revoke all on function public.create_household_once(uuid,text,text,text) from public, anon, service_role;
+grant execute on function public.create_household_once(uuid,text,text,text) to authenticated;

@@ -3,18 +3,13 @@
 import { postingRules, postDebtPayment } from "@/modules/ledger"
 import { revalidatePath } from "next/cache"
 
+import { parseDay } from "@/lib/dates"
 import { decimalsFor, parseAmountToMinor } from "@/lib/money"
 import { requireLedger } from "@/modules/households/queries"
 import { requireUser } from "@/modules/identity/queries"
 import type { DebtKind } from "@/lib/supabase/types"
 
 const ALLOWED_KINDS: DebtKind[] = ["installment", "flexi", "personal"]
-
-function parseDay(raw: string): number | null {
-  const n = Number.parseInt(raw, 10)
-  if (Number.isNaN(n) || n < 1 || n > 28) return null
-  return n
-}
 
 function readForm(formData: FormData, decimals: number) {
   const name = String(formData.get("name") ?? "").trim()

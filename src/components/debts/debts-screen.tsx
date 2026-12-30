@@ -12,7 +12,8 @@ import {
 import { decimalsFor, formatMoney, groupByCurrency } from "@/lib/money"
 import { getDebts } from "@/modules/debts/queries"
 import { getEnvelopes } from "@/modules/budgeting/queries"
-import { getHouseholds, readScope, soleLedger } from "@/modules/households/queries"
+import { getHouseholds } from "@/modules/households/queries"
+import { readScope, soleLedger } from "@/modules/households/scope"
 import { getWallets } from "@/modules/wallets/queries"
 import type { Debt, DebtKind } from "@/lib/supabase/types"
 

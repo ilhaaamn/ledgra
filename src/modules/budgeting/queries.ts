@@ -1,6 +1,7 @@
 import { dayRange, monthRange, type DateRange } from "@/lib/dates"
 import type { Envelope, Transaction } from "@/lib/supabase/types"
-import { resolveScope, type FinancialScope } from "@/modules/households/queries"
+import { resolveScope } from "@/modules/households/queries"
+import { type FinancialScope } from "@/modules/households/scope"
 import { requireUser } from "@/modules/identity/queries"
 
 export type EnvelopeSpend = Envelope & { spent_minor: number }

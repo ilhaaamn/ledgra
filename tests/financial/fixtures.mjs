@@ -170,6 +170,7 @@ assert.ok(foreignReceipt)
 
 const money = loadLibrary("money")
 const chat = loadLibrary("chat/tools", {
+  "./proposal": loadLibrary("chat/proposal", { zod: { z }, "@/lib/money": money }),
   ai: { tool: config => config }, zod: { z },
   "@/lib/dates": dates, "@/lib/money": money, ...shared.modules,
   "@/lib/supabase/server": { createClient: () => db },

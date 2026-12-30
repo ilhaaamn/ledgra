@@ -2,6 +2,8 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { loadLibrary } from "./load-library.mjs"
 
+const scope = loadLibrary("../modules/households/scope")
+
 function fixture(members, households) {
   const supabase = {
     from(table) {
@@ -13,12 +15,14 @@ function fixture(members, households) {
     },
   }
   return loadLibrary("../modules/households/queries", {
+    "@/modules/households/scope": scope,
     "@/modules/identity/queries": { requireUser: () => ({ user: { id: "viewer" }, supabase }) },
   })
 }
 
 test("only an omitted route selection reads all, and membership order never chooses a destination", async () => {
-  const { readScope, resolveScope, soleLedger } = fixture({ data: [] })
+  const { readScope, soleLedger } = scope
+  const { resolveScope } = fixture({ data: [] })
   const a = { id: "A" }, b = { id: "B" }
   assert.deepEqual(readScope(undefined), { kind: "all" })
   assert.equal(soleLedger([]), undefined)

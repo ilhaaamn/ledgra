@@ -31,12 +31,12 @@ function find(element, type) {
 test("Activity keeps the receipt opener and filters on the same scoped rows", async () => {
   const ledgers = [{ id: "a", currency_code: "BHD" }, { id: "b", currency_code: "USD" }]
   const members = [{ user_id: "user", display_name: "Member" }]
-  const { soleLedger } = loadLibrary("../modules/households/queries", { "@/modules/identity/queries": {} })
   const imports = {
     react: React, "react/jsx-runtime": jsx,
     "@/lib/money": { decimalsFor: code => code === "BHD" ? 3 : 2 },
+    "@/modules/households/scope": loadLibrary("../modules/households/scope"),
     "@/modules/households/queries": {
-      soleLedger, getHouseholds: () => ledgers,
+      getHouseholds: () => ledgers,
       getHousehold: id => ledgers.find(h => h.id === id),
       getHouseholdMembersWithProfiles: () => members,
     },

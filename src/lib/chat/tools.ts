@@ -1,3 +1,4 @@
+import { transactionProposal } from "./proposal"
 import { tool } from "ai"
 import { z } from "zod"
 
@@ -6,26 +7,12 @@ import { parseDateRange } from "@/lib/dates"
 import { getHouseholds } from "@/modules/households/queries"
 import { getMonthlyTotals } from "@/modules/reporting/queries"
 import { getEnvelopesWithSpend } from "@/modules/budgeting/queries"
-import { formatMoney, groupByCurrency, parseAmountToMinor, decimalsFor } from "@/lib/money"
+import { formatMoney, groupByCurrency } from "@/lib/money"
 
 export function createTransactionTool(code: string) {
   return tool({
     description: "Extract and prepare a new financial transaction (income or expense) for user confirmation",
-    inputSchema: z.object({
-      type: z.enum(["income", "expense"]).describe("Transaction type"),
-      currency: z.literal(code),
-      amount: z.string().refine(value => {
-        try { return parseAmountToMinor(String(value), decimalsFor(code)) > 0 }
-        catch { return false }
-      }).describe("Plain decimal string in major units (e.g., 5.500)"),
-      merchant: z.string().optional().describe("Merchant or vendor name"),
-      note: z.string().optional().describe("Additional note or description"),
-      envelopeId: z.string().uuid().optional().describe("Envelope/category ID"),
-      walletId: z.string().uuid().optional().describe("Wallet ID"),
-      occurredAt: z.union([z.iso.date(), z.iso.datetime({ offset: true })])
-        .optional()
-        .describe("Transaction date (ISO format)"),
-    }),
+    inputSchema: transactionProposal(code),
   })
 }
 

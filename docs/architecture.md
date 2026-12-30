@@ -23,6 +23,28 @@ Activity orders dated entries by `occurred_at` descending and excludes rows with
 
 Path revalidation asks pages to refresh. To verify the outcome, follow the [four walkthroughs](workflows.md) to the persisted data each page reads.
 
-## Planned organization
+## Follow the owner across directories
 
-[Phase 3](../IMPLEMENTATION-ROADMAP.md#phase-3--organize-code-by-domain) proposes keeping Next.js and Supabase together while moving responsibilities under `src/modules`. Households would own scope, ledger would own posting and reversal, and wallets, budgeting and reporting would derive balances and totals. Receipts, debts and assistant would coordinate their own workflows. Follow today’s links until each route migrates, then check the same consumers and update the links. Atomic receipt approval would require a write change beyond moving files.
+Feature UI lives under `src/components`, server actions under `src/app/(app)`, and rules and queries under `src/modules`. Tests live in [tests](../tests/). Use the row for a workflow to find its parts.
+
+| UI | Validation | Persistence or reader | Checks |
+| --- | --- | --- | --- |
+| [Activity](../src/components/transactions/activity-screen.tsx) | [Scope](../src/modules/households/scope.ts) chooses a destination only for a sole ledger | [Membership lookup](../src/modules/households/queries.ts) and [transaction reader](../src/modules/ledger/queries.ts) | [Scopes](../tests/financial-scope.test.mjs) and [screen](../tests/activity-screen.test.mjs) |
+| [Manual entry](../src/components/transactions/transaction-dialog.tsx) and [chat confirmation](../src/components/chat/transaction-confirmation-card.tsx) | [Proposal](../src/lib/chat/proposal.ts) checks the assistant input. [Posting rules](../src/modules/ledger/rules.ts) validate the submitted transaction | [Ledger service](../src/modules/ledger/index.ts) calls the transaction insert | [Manual saves](../tests/manual-transaction.test.mjs) and [chat fixtures](../tests/financial/fixtures.mjs) |
+| [Receipt approval](../src/components/receipts/receipt-approval-form.tsx) | [Allocation rules](../src/modules/receipts/rules.ts) use ledger amounts and dates | [Receipt action](../src/app/%28app%29/receipts/actions.ts) calls the ledger approval RPC | [Approval and replay](../tests/financial/receipts.mjs) |
+| [Debts](../src/components/debts/) and [wallets](../src/components/wallets/) | [Shared day parser](../src/lib/dates.ts) accepts day numbers 1–28 | [Debt actions](../src/app/%28app%29/debts/actions.ts) and [wallet actions](../src/app/%28app%29/wallets/actions.ts) | [Day boundaries](../tests/shared-boundaries.test.mjs) and [payments](../tests/financial/payments.mjs) |
+
+```mermaid
+flowchart LR
+  UI[Feature UI] --> Controls[Shared UI]
+  UI --> Actions[Server actions]
+  Actions --> Queries[Authenticated queries and RPCs]
+  Queries --> DB[Supabase]
+  Actions --> Rules[Domain rules]
+  Rules --> Values[Shared money and dates]
+  Tools[AI tools] --> Proposal[Proposal validation]
+  Proposal --> Values
+  Upload[Receipt uploader] --> Storage[Storage]
+```
+
+Keep [shared controls](../src/components/ui/) independent of feature workflows. Pure rules may use value types, [money](../src/lib/money.ts), dates and validation libraries. Keep session checks, storage calls and AI requests with their adapters. [Boundary tests](../tests/shared-boundaries.test.mjs) load the rules with only their expected runtime dependencies.

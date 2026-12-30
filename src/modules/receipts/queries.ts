@@ -1,4 +1,5 @@
-import { resolveScope, type FinancialScope } from "@/modules/households/queries"
+import { resolveScope } from "@/modules/households/queries"
+import { type FinancialScope } from "@/modules/households/scope"
 import type { Receipt } from "@/lib/supabase/types"
 import { requireUser } from "@/modules/identity/queries"
 

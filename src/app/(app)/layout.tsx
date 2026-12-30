@@ -8,7 +8,8 @@ import { HouseholdSwitcherWrapper } from "@/components/household-switcher-wrappe
 import { MobileFab } from "@/components/mobile-fab"
 import { SidebarFooter } from "@/components/sidebar-footer"
 import { getEnvelopes } from "@/modules/budgeting/queries"
-import { soleLedger, getAllHouseholds, isLedger } from "@/modules/households/queries"
+import { getAllHouseholds } from "@/modules/households/queries"
+import { soleLedger, isLedger } from "@/modules/households/scope"
 import { getAllWallets } from "@/modules/wallets/queries"
 import { requireUser } from "@/modules/identity/queries"
 

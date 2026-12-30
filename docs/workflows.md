@@ -2,6 +2,19 @@
 
 Use the [architecture map](architecture.md) to select a household. Each walkthrough ends with a check you can make after reloading. Display examples use the en-US locale. The formatter follows the runtime locale, so decimal separators and currency placement can vary.
 
+```mermaid
+flowchart TD
+  Chat[Chat proposal] --> Confirm{User confirms?}
+  Confirm -->|No| Stop[No write]
+  Confirm -->|Yes| Save[Manual save]
+  Dialog[Transaction dialog] --> Save
+  Save --> Ledger[Ledger validation and insert]
+  Review[Receipt review] --> Allocation[Receipt validation and allocation]
+  Allocation --> Approval[Atomic approval RPC]
+  Ledger --> Activity[Reload Activity]
+  Approval --> Activity
+```
+
 ## Manual expense
 
 1. In the [transaction dialog](../src/components/transactions/transaction-dialog.tsx), choose a BHD household and an eligible cash wallet. Submit an expense with amount `"12.345"`. The dialog sends the household ID, amount, type and date to [createTransaction](../src/app/%28app%29/transactions/actions.ts).
@@ -21,7 +34,7 @@ node --experimental-strip-types --input-type=module -e 'import {formatMoney} fro
 
 1. The [uploader](../src/components/receipts/receipt-uploader.tsx) puts images in Supabase Storage and passes the paths to [registerReceipt](../src/app/%28app%29/receipts/actions.ts). It inserts a pending receipt with household currency. Upload and registration are separate, so check for a registered receipt after an interruption.
 2. The action calls the [Edge Function](../supabase/functions/process-receipt/index.ts) with the receipt ID. Missing invocation configuration skips the call, fetch exceptions are caught and HTTP errors go unchecked. A row can stay pending. The function attempts to mark it processing, reads images, extracts data and saves totals and items as `done`. On failure it attempts to record `error`. [ReceiptsView](../src/components/receipts/receipts-view.tsx) calls [getPendingReceipts](../src/modules/receipts/queries.ts) and the [card](../src/components/receipts/receipt-card.tsx) offers review for `done`. Extraction alone posts nothing.
-3. The [approval form](../src/components/receipts/receipt-approval-form.tsx) sends corrections and allocations to [approveReceipt](../src/app/%28app%29/receipts/actions.ts). It requires a matching household, currency and `done` status for a new posting. Wallet splits must total the receipt. Category and wallet allocations can produce several expenses linked by `receipt_id`. Their amounts should sum to 12345 minor units for a 12.345 BHD total.
+3. The [approval form](../src/components/receipts/receipt-approval-form.tsx) sends corrections and allocations to [approveReceipt](../src/app/%28app%29/receipts/actions.ts). The action loads the receipt and calls [prepareReceipt](../src/modules/receipts/rules.ts) before posting. It requires a matching household, currency and `done` status for a new posting. Wallet splits must total the receipt. Category and wallet allocations can produce several expenses linked by `receipt_id`. Their amounts should sum to 12345 minor units for a 12.345 BHD total.
 4. Reload [Activity](../src/app/%28app%29/transactions/page.tsx) for the expenses and Receipts for the approved card (only the five newest by creation date appear under Recently approved). The [approval RPC](receipt-approval.md) commits the reviewed expenses and status together. A failed split leaves the receipt ready for correction.
 
 **Before retrying.** Check Receipts and Activity. Repeating an identical managed approval returns the original IDs. A changed submission conflicts. Leave legacy receipts with existing links for manual reconciliation and never upload another copy to recover a lost response.
@@ -36,6 +49,6 @@ node --experimental-strip-types --input-type=module -e 'import {formatMoney} fro
 
 ## Chat confirmation
 
-1. The [panel](../src/components/chat/chat-panel.tsx) sends messages and a household ID to the [chat route](../src/app/api/chat/route.ts). The route checks the household and supplies its currency to [createTransactionTool](../src/lib/chat/tools.ts). “Spent 12.345 BHD on groceries” can produce a proposal. [Chat messages](../src/components/chat/chat-messages.tsx) render a confirmation card. The card offers Edit and Confirm. Closing the editor without submitting leaves the ledger unchanged.
+1. The [panel](../src/components/chat/chat-panel.tsx) sends messages and a household ID to the [chat route](../src/app/api/chat/route.ts). The route checks the household and supplies its currency to [createTransactionTool](../src/lib/chat/tools.ts). The [proposal schema](../src/lib/chat/proposal.ts) checks currency and precision without writing. “Spent 12.345 BHD on groceries” can produce a proposal. [Chat messages](../src/components/chat/chat-messages.tsx) render a confirmation card. The card offers Edit and Confirm. Closing the editor without submitting leaves the ledger unchanged.
 2. Choosing **Confirm** or submitting **Save changes** in the editor calls the [card](../src/components/chat/transaction-confirmation-card.tsx), which submits the proposed or edited fields through [createTransaction](../src/app/%28app%29/transactions/actions.ts). The same manual insert and validation apply. If you submit 10.000 BHD through Save changes, check [Activity](../src/app/%28app%29/transactions/page.tsx) via [getRecentTransactions](../src/modules/ledger/queries.ts) for **-BHD 10.000**.
 3. A rejected save shows an error without sending a successful tool result. If the save is unconfirmed, check Activity before retrying. If only the tool result fails, the transaction has already saved. Sending another confirmation risks a duplicate.

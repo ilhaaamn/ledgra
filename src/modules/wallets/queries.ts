@@ -1,6 +1,10 @@
+import type { readForm } from "./rules"
 import { creditCardDueDate } from "@/lib/dates"
 import type { Debt, Transaction, Wallet } from "@/lib/supabase/types"
 import { requireUser } from "@/modules/identity/queries"
+
+type Client = Awaited<ReturnType<typeof requireUser>>["supabase"]
+type Values = ReturnType<typeof readForm>
 
 export async function getAllWallets(): Promise<Wallet[]> {
   const { supabase, user } = await requireUser()
@@ -101,4 +105,22 @@ export async function getWalletsWithBalance(): Promise<WalletBalance[]> {
       due_date: null,
     }
   })
+}
+
+export function insertWallet(supabase: Client, userId: string, code: string, values: Values) {
+  return supabase
+    .from("wallets")
+    .insert({ user_id: userId, currency_code: code, ...values })
+}
+
+export function getWalletCurrency(supabase: Client, id: string) {
+  return supabase.from("wallets").select("currency_code").eq("id", id).single()
+}
+
+export function updateWalletRow(supabase: Client, id: string, values: Values) {
+  return supabase.from("wallets").update(values).eq("id", id).select("id").single()
+}
+
+export function deleteWalletRow(supabase: Client, id: string) {
+  return supabase.from("wallets").delete().eq("id", id).select("id").single()
 }

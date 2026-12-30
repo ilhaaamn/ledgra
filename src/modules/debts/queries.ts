@@ -1,6 +1,11 @@
-import { resolveScope, type FinancialScope } from "@/modules/households/queries"
+import type { readForm } from "./rules"
+import { resolveScope } from "@/modules/households/queries"
+import { type FinancialScope } from "@/modules/households/scope"
 import type { Debt } from "@/lib/supabase/types"
 import { requireUser } from "@/modules/identity/queries"
+
+type Client = Awaited<ReturnType<typeof requireUser>>["supabase"]
+type Values = ReturnType<typeof readForm>
 
 export async function getDebts(scope: FinancialScope): Promise<Debt[]> {
   const householdIds = (await resolveScope(scope)).map(h => h.id)
@@ -32,4 +37,34 @@ export async function getDebtById(id: string): Promise<Debt | null> {
   const { data, error: dataError } = await supabase.from("debts").select("*").eq("id", id).maybeSingle()
   if (dataError) throw new Error("Could not load data.")
   return data as Debt | null
+}
+
+export function insertDebt(supabase: Client, userId: string, householdId: string, currency: string, values: Values) {
+  return supabase
+    .from("debts")
+    .insert({ user_id: userId, household_id: householdId, currency_code: currency, ...values })
+}
+
+export function updateDebtRow(supabase: Client, householdId: string, id: string, values: Values) {
+  return supabase
+    .from("debts")
+    .update(values)
+    .eq("id", id)
+    .eq("household_id", householdId)
+    .select("id").single()
+}
+
+export function archiveDebtRow(supabase: Client, householdId: string, id: string) {
+  return supabase
+    .from("debts")
+    .update({ archived_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("household_id", householdId)
+    .select("id").single()
+}
+
+export function deleteDebtRow(supabase: Client, householdId: string, id: string) {
+  return supabase.from("debts").delete().eq("id", id)
+    .eq("household_id", householdId)
+    .select("id").single()
 }

@@ -3,7 +3,7 @@
 import { useCallback } from "react"
 import { useRouter, usePathname, useSearchParams } from "next/navigation"
 
-import { TransactionDetailSheet } from "@/components/transactions/transaction-detail-sheet"
+import { TransactionDetailSheet } from "@/modules/ledger/ui/transaction-detail-sheet"
 import type { Envelope, Transaction, Wallet } from "@/lib/supabase/types"
 
 export function TransactionSheetOpener({

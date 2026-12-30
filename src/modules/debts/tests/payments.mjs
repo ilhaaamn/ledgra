@@ -1,4 +1,4 @@
-import { loadPostingAction } from "../load-library.mjs"
+import { loadPostingAction } from "../../../../tests/load-library.mjs"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 

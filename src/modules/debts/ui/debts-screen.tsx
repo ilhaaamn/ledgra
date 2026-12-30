@@ -1,8 +1,8 @@
 import { canUseWallet } from "@/lib/wallet-access"
 import { HandCoins, Plus } from "lucide-react"
 
-import { DebtCard } from "@/components/debts/debt-card"
-import { DebtDialog } from "@/components/debts/debt-dialog"
+import { DebtCard } from "@/modules/debts/ui/debt-card"
+import { DebtDialog } from "@/modules/debts/ui/debt-dialog"
 import { HouseholdFilter } from "@/components/dashboard/household-filter"
 import { Button } from "@/components/ui/button"
 import {
@@ -12,7 +12,8 @@ import {
 import { decimalsFor, formatMoney, groupByCurrency } from "@/lib/money"
 import { getDebts } from "@/modules/debts/queries"
 import { getEnvelopes } from "@/modules/budgeting/queries"
-import { getHouseholds, readScope, soleLedger } from "@/modules/households/queries"
+import { getHouseholds } from "@/modules/households/queries"
+import { readScope, soleLedger } from "@/modules/households/scope"
 import { getWallets } from "@/modules/wallets/queries"
 import type { Debt, DebtKind } from "@/lib/supabase/types"
 

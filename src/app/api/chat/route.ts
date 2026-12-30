@@ -13,12 +13,12 @@ import { getEnvelopes } from "@/modules/budgeting/queries"
 import { getWallets } from "@/modules/wallets/queries"
 import { getRecentTransactions } from "@/modules/ledger/queries"
 import { decimalsFor } from "@/lib/money"
-import { buildSystemPrompt } from "@/lib/chat/system-prompt"
+import { buildSystemPrompt } from "@/modules/assistant/system-prompt"
 import {
   createTransactionTool,
   querySpendingTool,
   getBudgetStatusTool,
-} from "@/lib/chat/tools"
+} from "@/modules/assistant/tools"
 
 const openrouter = createOpenAI({
   baseURL: "https://openrouter.ai/api/v1",

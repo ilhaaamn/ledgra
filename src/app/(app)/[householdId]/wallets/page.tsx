@@ -1,4 +1,4 @@
-import { WalletsScreen } from "@/components/wallets/wallets-screen"
+import { WalletsScreen } from "@/modules/wallets/ui/wallets-screen"
 
 export default function HouseholdWalletsPage() {
   return <WalletsScreen />

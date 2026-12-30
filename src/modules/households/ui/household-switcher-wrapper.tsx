@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation"
 
-import { HouseholdSwitcher } from "@/components/household-switcher"
+import { HouseholdSwitcher } from "@/modules/households/ui/household-switcher"
 import type { Household } from "@/lib/supabase/types"
 
 export function HouseholdSwitcherWrapper({

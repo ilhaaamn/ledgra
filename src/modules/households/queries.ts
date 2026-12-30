@@ -1,3 +1,4 @@
+import { isLedger, type Ledger, type FinancialScope } from "@/modules/households/scope"
 import type { Household, HouseholdMember, HouseholdWallet } from "@/lib/supabase/types"
 import { requireUser } from "@/modules/identity/queries"
 
@@ -23,26 +24,8 @@ export async function getAllHouseholds(): Promise<Household[]> {
   return households as Household[]
 }
 
-export type Ledger = Household & { currency_code: string; reporting_timezone: string }
-
-export function isLedger(h: Household | null): h is Ledger {
-  return !!h?.currency_code && !!h.reporting_timezone
-}
-
 export async function getHouseholds() {
   return (await getAllHouseholds()).filter(isLedger)
-}
-
-export type FinancialScope =
-  | { kind: "all" }
-  | { kind: "household"; householdId: string }
-
-export function readScope(id: string | undefined): FinancialScope {
-  return id === undefined ? { kind: "all" } : { kind: "household", householdId: id }
-}
-
-export function soleLedger(ledgers: Ledger[]) {
-  return ledgers.length === 1 ? ledgers[0] : undefined
 }
 
 export async function resolveScope(scope: FinancialScope): Promise<Ledger[]> {

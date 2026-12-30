@@ -18,7 +18,7 @@ export function loadLibrary(name, imports = {}) {
 }
 
 export function loadReaders(imports) {
-  const modules = {}
+  const modules = { "@/modules/households/scope": loadLibrary("../modules/households/scope") }
   const readers = {}
   for (const domain of ["identity", "households", "ledger", "wallets", "budgeting", "debts", "receipts", "reporting"]) {
     const path = `modules/${domain}/queries`
@@ -38,7 +38,16 @@ export function loadLedger(imports) {
 }
 
 export function loadPostingAction(domain, imports) {
-  return loadLibrary(`../app/(app)/${domain}/actions`, {
-    ...imports, "@/modules/ledger": loadLedger(imports),
-  })
+  const dependencies = { ...imports, "@/modules/ledger": loadLedger(imports) }
+  if (domain === "debts" || domain === "wallets") {
+    dependencies[`@/modules/${domain}/rules`] = loadLibrary(`../modules/${domain}/rules`, {
+      "@/lib/dates": imports["@/lib/dates"], "@/lib/money": imports["@/lib/money"],
+    })
+  }
+  if (domain === "receipts") {
+    dependencies["@/modules/receipts/rules"] = loadLibrary("../modules/receipts/rules", {
+      "@/modules/ledger/rules": loadLibrary("../modules/ledger/rules", { zod: { z }, ...imports }),
+    })
+  }
+  return loadLibrary(`../app/(app)/${domain}/actions`, dependencies)
 }

@@ -113,3 +113,9 @@ export function creditCardDueDate(
     dueDay > statementDay ? statementCloseMonth : statementCloseMonth + 1
   return new Date(y, dueMonth, dueDay)
 }
+
+export function parseDay(raw: string): number | null {
+  const n = Number.parseInt(raw, 10)
+  if (Number.isNaN(n) || n < 1 || n > 28) return null
+  return n
+}

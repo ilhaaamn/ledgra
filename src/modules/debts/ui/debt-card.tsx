@@ -5,9 +5,9 @@ import { toast } from "sonner"
 import { Archive, HandCoins, Pencil, Trash2 } from "lucide-react"
 
 import { archiveDebt } from "@/app/(app)/debts/actions"
-import { DeleteDebtDialog } from "@/components/debts/delete-debt-dialog"
-import { DebtDialog } from "@/components/debts/debt-dialog"
-import { RecordPaymentDialog } from "@/components/debts/record-payment-dialog"
+import { DeleteDebtDialog } from "@/modules/debts/ui/delete-debt-dialog"
+import { DebtDialog } from "@/modules/debts/ui/debt-dialog"
+import { RecordPaymentDialog } from "@/modules/debts/ui/record-payment-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {

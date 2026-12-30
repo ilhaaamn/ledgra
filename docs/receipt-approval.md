@@ -1,6 +1,6 @@
 # Receipt approval and recovery
 
-The [form](../src/components/receipts/receipt-approval-form.tsx) sends the reviewed total and date. The [action](../src/app/%28app%29/receipts/actions.ts) uses the household currency and timezone, assigns wallet amounts to categories in form order, assigns the remainder to the receipt envelope and combines identical wallet/envelope pairs. No wallet means an expense without a wallet debit. BHD 12.345 is 12345 minor units and USD 12.34 is 1234.
+The [form](../src/modules/receipts/ui/receipt-approval-form.tsx) sends the reviewed total and date. The [action](../src/app/%28app%29/receipts/actions.ts) uses the household currency and timezone, assigns wallet amounts to categories in form order, assigns the remainder to the receipt envelope and combines identical wallet/envelope pairs. No wallet means an expense without a wallet debit. BHD 12.345 is 12345 minor units and USD 12.34 is 1234.
 
 The [migration](../supabase/migrations/20261230000000_atomic_receipt_approval.sql) makes one authenticated RPC responsible for approval. It locks the receipt, checks the actor's membership, currency and destinations, and requires positive integer rows summing to the reviewed total. The reviewer can correct the extracted total. The processor's estimate is not a spending limit. Expense insertion, private approval identity and approved status commit together. Several rows per receipt are legitimate. A unique transaction index on receipt ID would break splits.
 

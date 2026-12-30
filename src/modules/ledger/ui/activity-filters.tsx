@@ -3,8 +3,8 @@
 import { useMemo, useState } from "react"
 import { Inbox, Search, Trash2, Eye } from "lucide-react"
 
-import { DeleteTransactionDialog } from "@/components/transactions/delete-transaction-dialog"
-import { TransactionDetailSheet } from "@/components/transactions/transaction-detail-sheet"
+import { DeleteTransactionDialog } from "@/modules/ledger/ui/delete-transaction-dialog"
+import { TransactionDetailSheet } from "@/modules/ledger/ui/transaction-detail-sheet"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"

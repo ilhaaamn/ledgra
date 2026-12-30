@@ -1,17 +1,12 @@
 import { decimalsFor } from "@/lib/money"
 import { Suspense } from "react"
 
-import { ActivityFilters } from "@/components/transactions/activity-filters"
-import { TransactionDialogButton } from "@/components/transactions/transaction-dialog"
-import { TransactionSheetOpener } from "@/components/transactions/transaction-sheet-opener"
+import { ActivityFilters } from "@/modules/ledger/ui/activity-filters"
+import { TransactionDialogButton } from "@/modules/ledger/ui/transaction-dialog"
+import { TransactionSheetOpener } from "@/modules/ledger/ui/transaction-sheet-opener"
 import { getEnvelopes } from "@/modules/budgeting/queries"
-import {
-  type FinancialScope,
-  getHousehold,
-  getHouseholdMembersWithProfiles,
-  getHouseholds,
-  soleLedger,
-} from "@/modules/households/queries"
+import { getHousehold, getHouseholdMembersWithProfiles, getHouseholds } from "@/modules/households/queries"
+import { type FinancialScope, soleLedger } from "@/modules/households/scope"
 import { getRecentTransactions } from "@/modules/ledger/queries"
 import { getWallets } from "@/modules/wallets/queries"
 

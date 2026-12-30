@@ -2,7 +2,8 @@ import { createClient } from "@/lib/supabase/server"
 import { calendarRange, dayRange, type DateRange } from "@/lib/dates"
 import type { Database, Transaction } from "@/lib/supabase/types"
 import type { preparePosting } from "./rules"
-import { resolveScope, type FinancialScope } from "@/modules/households/queries"
+import { resolveScope } from "@/modules/households/queries"
+import { type FinancialScope } from "@/modules/households/scope"
 import { requireUser } from "@/modules/identity/queries"
 
 type Client = Awaited<ReturnType<typeof requireUser>>["supabase"]

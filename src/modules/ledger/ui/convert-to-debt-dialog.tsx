@@ -2,7 +2,7 @@
 
 import { HandCoins } from "lucide-react"
 
-import { DebtDialog } from "@/components/debts/debt-dialog"
+import { DebtDialog } from "@/modules/debts/ui/debt-dialog"
 import { Button } from "@/components/ui/button"
 import type { Envelope, Transaction, Wallet } from "@/lib/supabase/types"
 

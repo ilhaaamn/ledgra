@@ -1,4 +1,4 @@
-import { DebtsScreen } from "@/components/debts/debts-screen"
+import { DebtsScreen } from "@/modules/debts/ui/debts-screen"
 
 export default async function HouseholdDebtsPage({
   params,

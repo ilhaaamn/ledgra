@@ -1,105 +1,13 @@
 "use server"
 
+import { insertDebt, updateDebtRow, archiveDebtRow, deleteDebtRow } from "@/modules/debts/queries"
 import { postingRules, postDebtPayment } from "@/modules/ledger"
 import { revalidatePath } from "next/cache"
 
-import { decimalsFor, parseAmountToMinor } from "@/lib/money"
+import { decimalsFor } from "@/lib/money"
 import { requireLedger } from "@/modules/households/queries"
 import { requireUser } from "@/modules/identity/queries"
-import type { DebtKind } from "@/lib/supabase/types"
-
-const ALLOWED_KINDS: DebtKind[] = ["installment", "flexi", "personal"]
-
-function parseDay(raw: string): number | null {
-  const n = Number.parseInt(raw, 10)
-  if (Number.isNaN(n) || n < 1 || n > 28) return null
-  return n
-}
-
-function readForm(formData: FormData, decimals: number) {
-  const name = String(formData.get("name") ?? "").trim()
-  const kindRaw = String(formData.get("kind") ?? "personal") as DebtKind
-  const kind = ALLOWED_KINDS.includes(kindRaw) ? kindRaw : "personal"
-  const creditor = String(formData.get("creditor") ?? "").trim()
-  const total_amount_minor = parseAmountToMinor(
-    String(formData.get("totalAmount") ?? "0"),
-    decimals,
-  )
-  const remaining_minor = parseAmountToMinor(
-    String(formData.get("remainingAmount") ?? "0"),
-    decimals,
-  )
-  const interestRateRaw = String(formData.get("interestRate") ?? "").trim()
-  const interest_rate = interestRateRaw
-    ? Number.parseFloat(interestRateRaw)
-    : null
-  const payment_day = parseDay(String(formData.get("paymentDay") ?? ""))
-  const envelopeIdRaw = String(formData.get("envelopeId") ?? "").trim()
-  const envelope_id = envelopeIdRaw.length > 0 ? envelopeIdRaw : null
-  const walletIdRaw = String(formData.get("walletId") ?? "").trim()
-  const wallet_id = walletIdRaw.length > 0 ? walletIdRaw : null
-  const note = String(formData.get("note") ?? "").trim() || null
-
-  if (name.length < 2) throw new Error("Name must be at least 2 characters.")
-  if (total_amount_minor <= 0)
-    throw new Error("Total amount must be greater than zero.")
-  if (remaining_minor > total_amount_minor) throw new Error("Balance exceeds the debt total.")
-  if (remaining_minor < 0)
-    throw new Error("Remaining amount cannot be negative.")
-  if (creditor.length < 1) throw new Error("Creditor is required.")
-
-  const base = {
-    name,
-    kind,
-    creditor,
-    total_amount_minor,
-    remaining_minor,
-    interest_rate,
-    payment_day,
-    envelope_id,
-    wallet_id,
-    note,
-    minimum_payment_minor: null as number | null,
-    installment_count: null as number | null,
-    installment_amount_minor: null as number | null,
-  }
-
-  if (kind === "installment") {
-    const countRaw = Number.parseInt(
-      String(formData.get("installmentCount") ?? "0"),
-      10,
-    )
-    if (Number.isNaN(countRaw) || countRaw < 1)
-      throw new Error("Installment count must be at least 1.")
-
-    const amountMinor = parseAmountToMinor(
-      String(formData.get("installmentAmount") ?? "0"),
-      decimals,
-    )
-    if (amountMinor <= 0)
-      throw new Error("Installment amount must be greater than zero.")
-
-    return {
-      ...base,
-      installment_count: countRaw,
-      installment_amount_minor: amountMinor,
-    }
-  }
-
-  if (kind === "flexi") {
-    const minPayMinor = parseAmountToMinor(
-      String(formData.get("minimumPayment") || "0"),
-      decimals,
-    )
-
-    return {
-      ...base,
-      minimum_payment_minor: minPayMinor > 0 ? minPayMinor : null,
-    }
-  }
-
-  return base
-}
+import { readForm } from "@/modules/debts/rules"
 
 export async function createDebt(householdId: string, formData: FormData) {
   const { supabase, user } = await requireUser()
@@ -108,9 +16,7 @@ export async function createDebt(householdId: string, formData: FormData) {
     throw new Error("Incompatible currency")
   const values = readForm(formData, decimalsFor(ledger.currency_code))
 
-  const { error } = await supabase
-    .from("debts")
-    .insert({ user_id: user.id, household_id: householdId, currency_code: ledger.currency_code, ...values })
+  const { error } = await insertDebt(supabase, user.id, householdId, ledger.currency_code, values)
   if (error) throw new Error(error.message)
 
   revalidatePath("/debts")
@@ -130,12 +36,7 @@ export async function updateDebt(
     throw new Error("Incompatible currency")
   const values = readForm(formData, decimalsFor(ledger.currency_code))
 
-  const { error } = await supabase
-    .from("debts")
-    .update(values)
-    .eq("id", id)
-    .eq("household_id", householdId)
-    .select("id").single()
+  const { error } = await updateDebtRow(supabase, householdId, id, values)
   if (error) throw new Error(error.message)
 
   revalidatePath("/debts")
@@ -205,12 +106,7 @@ export async function recordDebtPayment(
 export async function archiveDebt(householdId: string, id: string) {
   const { supabase } = await requireUser()
 
-  const { error } = await supabase
-    .from("debts")
-    .update({ archived_at: new Date().toISOString() })
-    .eq("id", id)
-    .eq("household_id", householdId)
-    .select("id").single()
+  const { error } = await archiveDebtRow(supabase, householdId, id)
   if (error) throw new Error(error.message)
 
   revalidatePath("/debts")
@@ -222,9 +118,7 @@ export async function archiveDebt(householdId: string, id: string) {
 export async function deleteDebt(householdId: string, id: string) {
   const { supabase } = await requireUser()
 
-  const { error } = await supabase.from("debts").delete().eq("id", id)
-    .eq("household_id", householdId)
-    .select("id").single()
+  const { error } = await deleteDebtRow(supabase, householdId, id)
   if (error) throw new Error(error.message)
 
   revalidatePath("/debts")

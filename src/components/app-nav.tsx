@@ -12,6 +12,7 @@ import {
   MoreHorizontal,
 } from "lucide-react"
 import Link from "next/link"
+import { useViewHousehold } from "@/modules/households/ui/use-view-household"
 import { usePathname } from "next/navigation"
 
 import DashboardLoading from "@/app/(app)/dashboard/loading"
@@ -58,14 +59,16 @@ function isActive(pathname: string, href: string) {
 type NavItem = (typeof HOUSEHOLD_NAV | typeof PERSONAL_NAV | typeof SETTINGS_NAV)[number]
 
 const NavigationContext = createContext<{
+  scope: string | null | undefined
   pending: NavItem | null
   navigate: (item: NavItem) => void
 } | null>(null)
 
-export function NavigationProvider({ children }: { children: React.ReactNode }) {
+export function NavigationProvider({ children, householdIds }: { children: React.ReactNode; householdIds: string[] }) {
+  const scope = useViewHousehold(householdIds.map(id => ({ id })))
   const [pending, navigate] = useOptimistic<NavItem | null>(null)
   return (
-    <NavigationContext value={{ pending, navigate }}>
+    <NavigationContext value={{ scope, pending, navigate }}>
       {children}
     </NavigationContext>
   )
@@ -89,22 +92,23 @@ export function NavigationContent({ children }: { children: React.ReactNode }) {
 }
 
 export function DesktopNav({ onNavigate }: { onNavigate?: () => void }) {
-  const householdId = extractHouseholdId(usePathname())
+  const { scope } = useContext(NavigationContext)!
 
   return (
     <nav className={cn("grid gap-2 px-3", onNavigate && "overflow-y-auto pb-2")}>
       <p className="px-3.5 pt-2 pb-1 text-xs uppercase tracking-widest font-bold text-muted-foreground">
-        {householdId ? "Household" : "All finances"}
+        {scope ? "Household" : scope === null ? "All finances" : "Select household"}
       </p>
       {HOUSEHOLD_NAV.map((item) => (
         <NavLink key={item.href} item={item} onNavigate={onNavigate} />
       ))}
       <div className="my-1 h-px bg-foreground/5" />
-      <p className="px-3.5 pt-2 pb-1 text-xs uppercase tracking-widest font-bold text-muted-foreground">Personal</p>
+      <p className="px-3.5 pt-2 pb-1 text-xs uppercase tracking-widest font-bold text-muted-foreground">Personal money</p>
       {PERSONAL_NAV.map((item) => (
         <NavLink key={item.href} item={item} isPersonal onNavigate={onNavigate} />
       ))}
       <div className="my-1 h-px bg-foreground/5" />
+      <p className="px-3.5 text-xs uppercase tracking-widest font-bold text-muted-foreground">Workspace</p>
       {SETTINGS_NAV.map((item) => (
         <NavLink key={item.href} item={item} isPersonal onNavigate={onNavigate} />
       ))}
@@ -124,9 +128,9 @@ function NavLink({
   onNavigate?: () => void
 }) {
   const pathname = usePathname()
-  const { pending, navigate } = useContext(NavigationContext)!
+  const { pending, navigate, scope } = useContext(NavigationContext)!
   const { href, label, icon: Icon } = item
-  const householdId = isPersonal ? null : extractHouseholdId(pathname)
+  const householdId = isPersonal ? null : scope
   const active = pending ? pending.href === href : isActive(pathname, href)
   const selected = "bg-sun text-ink border-2 border-ink shadow-press"
 
@@ -156,7 +160,10 @@ function NavLink({
       ) : (
         <Icon className="size-4" />
       )}
-      {label}
+      <span>{label}
+        {!mobile && href === "/transactions" && <span className="block text-xs font-normal">Transaction history</span>}
+        {!mobile && href === "/envelopes" && <span className="block text-xs font-normal">Spending budgets</span>}
+      </span>
     </Link>
   )
 }

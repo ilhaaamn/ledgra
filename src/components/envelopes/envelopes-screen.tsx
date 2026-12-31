@@ -62,7 +62,7 @@ export async function EnvelopesScreen({
         <div>
           <h1 className="text-3xl font-extrabold tracking-tighter sm:text-4xl">Envelopes</h1>
           <p className="text-muted-foreground text-sm">
-            Budget categories for monthly spending.
+            Spending budgets by category, with monthly limits.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -217,7 +217,7 @@ function EnvelopeCard({
           <span className="truncate">{name}</span>
           {rollover ? (
             <Badge variant="secondary" className="shrink-0">
-              Rollover
+              Rollover preference
             </Badge>
           ) : null}
           {showHouseholdBadge && household ? (

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { Camera, Plus } from "lucide-react"
 import Link from "next/link"
-import { useParams } from "next/navigation"
+import { useViewHousehold } from "@/modules/households/ui/use-view-household"
 
 import { TransactionDialog } from "@/modules/ledger/ui/transaction-dialog"
 import { Button } from "@/components/ui/button"
@@ -28,7 +28,7 @@ export function MobileFab({
   currencyCode,
 }: MobileFabProps) {
   const [open, setOpen] = useState(false)
-  const { householdId: currentHouseholdId } = useParams<{ householdId?: string }>()
+  const currentHouseholdId = useViewHousehold(households)
   const activeHouseholdId = currentHouseholdId ?? householdId
   const scanReceiptHref = currentHouseholdId
     ? `/${currentHouseholdId}/receipts`
@@ -42,7 +42,7 @@ export function MobileFab({
     return () => document.removeEventListener("keydown", onKey)
   }, [])
 
-  if (currentHouseholdId && !households.some(h => h.id === currentHouseholdId)) return null
+  if (currentHouseholdId === undefined) return null
 
   return (
     <>
@@ -56,7 +56,7 @@ export function MobileFab({
       />
 
       <div className="fixed left-1/2 -translate-x-1/2 bottom-8 z-50 md:hidden">
-        <div className={cn(
+        <div inert={!open} className={cn(
           "absolute bottom-full left-1/2 -translate-x-1/2 mb-3 flex flex-col gap-2 items-center",
           !open && "pointer-events-none",
         )}>
@@ -112,6 +112,7 @@ export function MobileFab({
             open && "rotate-45",
           )}
           onClick={() => setOpen(!open)}
+          aria-expanded={open}
           aria-label={open ? "Close actions" : "Open actions"}
         >
           <Plus className="size-6" />

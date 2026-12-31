@@ -37,7 +37,7 @@ export async function ReceiptsView({
       <div>
         <h1 className="text-3xl font-extrabold tracking-tighter sm:text-4xl">Receipts</h1>
         <p className="text-muted-foreground text-sm">
-          AI-assisted capture with human confirmation before any deduction.
+          Receipts awaiting review need your approval before spending is recorded.
         </p>
       </div>
 

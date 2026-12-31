@@ -381,7 +381,7 @@ export function EnvelopeDialog({
                   <div className="space-y-0.5">
                     <FormLabel>Rollover</FormLabel>
                     <FormDescription>
-                      Carry unused budget into the next month.
+                      Rollover means carrying unused budget into the next month. This preference is saved, but automatic carryover is not available yet.
                     </FormDescription>
                   </div>
                   <FormControl>

@@ -36,7 +36,7 @@ export default async function AppLayout({
 
   return (
     <div className="flex min-h-dvh md:h-dvh md:overflow-hidden">
-      <NavigationProvider>
+      <NavigationProvider householdIds={households.map(h => h.id)}>
         <aside className="bg-sidebar text-sidebar-foreground hidden w-64 shrink-0 flex-col border-r-[3px] py-5 md:flex md:h-dvh md:overflow-y-auto">
           <Link
             href="/dashboard"

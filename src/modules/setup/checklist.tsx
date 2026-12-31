@@ -1,5 +1,6 @@
 "use client"
 
+import { householdLabel } from "@/modules/households/view-label"
 import { MoneyHelp } from "@/components/money-help"
 import { StarterDialog } from "@/modules/budgeting/starter-dialog"
 import Link from "next/link"
@@ -147,7 +148,7 @@ export function Setup({ profile, households, scope, wallets, envelopes }: Props)
       </div>
       <fieldset disabled={pending} className="grid min-w-0 gap-4 rounded-2xl border-2 bg-card p-5 shadow-press">
         <h2 aria-live="polite" className="text-xl font-bold">{step}</h2>
-        {ledger && <p className="break-words text-sm">{ledger.name} · {ledger.currency_code} · {ledger.reporting_timezone}</p>}
+        {ledger && <p className="break-words text-sm">{householdLabel(ledger, households)} · {ledger.currency_code} · {ledger.reporting_timezone}</p>}
         {step === "Preferences" && <>
           <p>Your defaults are {profile.default_currency} and {profile.timezone}. New households use these settings. Existing households keep their currency and reporting timezone.</p>
           <details><summary className="mb-3 cursor-pointer font-semibold">Edit profile defaults</summary>

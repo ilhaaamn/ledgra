@@ -64,7 +64,7 @@ export default async function DashboardPage({
             }
           />}
           <Button asChild className="hidden md:inline-flex">
-            <Link href="/receipts">Scan a receipt</Link>
+            <Link href={destination ? `/${destination.id}/receipts` : "/receipts"}>Scan a receipt</Link>
           </Button>
         </div>
       </div>

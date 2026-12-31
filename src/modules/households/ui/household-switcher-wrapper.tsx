@@ -1,5 +1,6 @@
 "use client"
 
+import { useViewHousehold } from "@/modules/households/ui/use-view-household"
 import { usePathname } from "next/navigation"
 
 import { HouseholdSwitcher } from "@/modules/households/ui/household-switcher"
@@ -14,14 +15,10 @@ export function HouseholdSwitcherWrapper({
   const pathname = usePathname()
 
   const segments = pathname.split("/").filter(Boolean)
-  const potentialHouseholdId = segments[0]
-
-  const currentHouseholdId =
-    households.some((h) => h.id === potentialHouseholdId)
-      ? potentialHouseholdId
-      : null
-
-  const currentSubPath = currentHouseholdId ? segments.slice(1).join("/") : ""
+  const currentHouseholdId = useViewHousehold(households)
+  const currentSubPath = currentHouseholdId && segments[0] === currentHouseholdId
+    ? segments.slice(1).join("/")
+    : currentHouseholdId && pathname !== "/setup" ? segments[0] : ""
 
   return (
     <HouseholdSwitcher

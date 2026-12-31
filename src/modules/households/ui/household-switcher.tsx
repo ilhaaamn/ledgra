@@ -1,5 +1,6 @@
 "use client"
 
+import { householdLabel } from "@/modules/households/view-label"
 import { CheckIcon, ChevronsUpDown, PlusCircleIcon, UserIcon, UserPlusIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
@@ -167,7 +168,7 @@ export function HouseholdSwitcher({
 }: {
   account: string
   households: Household[]
-  currentHouseholdId: string | null
+  currentHouseholdId: string | null | undefined
   currentSubPath?: string
 }) {
   const router = useRouter()
@@ -205,13 +206,13 @@ export function HouseholdSwitcher({
               </Avatar>
             )}
             <span className="truncate text-sm font-semibold">
-              {isPersonal ? "All finances" : current?.name ?? "Select household"}
+              {isPersonal ? "All finances" : current ? householdLabel(current, households) : "Select household"}
             </span>
             <ChevronsUpDown className="ml-auto size-3.5 shrink-0 opacity-50" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-64">
-          <DropdownMenuLabel>Personal</DropdownMenuLabel>
+          <DropdownMenuLabel>Overview</DropdownMenuLabel>
           <DropdownMenuItem
             className={cn("gap-3", isPersonal && "font-semibold")}
             onSelect={() => router.push("/dashboard")}
@@ -244,7 +245,7 @@ export function HouseholdSwitcher({
                         {householdInitial(household.name)}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="flex-1 truncate">{household.name}</span>
+                    <span className="flex-1 truncate">{householdLabel(household, households)}</span>
                     {isActive && <CheckIcon className="size-4 text-primary" />}
                   </DropdownMenuItem>
                 )

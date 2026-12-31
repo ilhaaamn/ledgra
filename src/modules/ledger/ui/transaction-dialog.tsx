@@ -1,5 +1,6 @@
 "use client"
 
+import { householdLabel } from "@/modules/households/view-label"
 import { canUseWallet } from "@/lib/wallet-access"
 import { useRef, useState, useTransition } from "react"
 import { localDay } from "@/lib/dates"
@@ -99,7 +100,8 @@ export function TransactionDialog({
   })
 
   const selectedId = useWatch({ control: form.control, name: "household_id" })
-  const currencyCode = households.find(h => h.id === selectedId)?.currency_code ?? initialCode
+  const destination = households.find(h => h.id === selectedId)
+  const currencyCode = destination?.currency_code ?? initialCode
   const decimals = decimalsFor(currencyCode)
   const step = (10 ** -decimals).toFixed(decimals)
 
@@ -152,7 +154,7 @@ export function TransactionDialog({
         <DialogHeader>
           <DialogTitle>Add transaction</DialogTitle>
           <DialogDescription>
-            {currencyCode ? `Record a manual income or expense in ${currencyCode}.` : "Choose a household to set the currency and date."}
+            {destination ? `Save to ${householdLabel(destination, households)} in ${currencyCode}. Choose a wallet for the balance and an envelope for the budget.` : "You’re viewing all finances. Choose a household to save this transaction."}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -240,7 +242,7 @@ export function TransactionDialog({
                     <SelectContent>
                       {households.map((h) => (
                         <SelectItem key={h.id} value={h.id}>
-                          {h.name}
+                          {householdLabel(h, households)}
                         </SelectItem>
                       ))}
                     </SelectContent>

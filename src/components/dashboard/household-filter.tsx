@@ -1,5 +1,6 @@
 "use client"
 
+import { householdLabel } from "@/modules/households/view-label"
 import { Home } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback } from "react"
@@ -47,7 +48,7 @@ export function HouseholdFilter({
         <SelectItem value="all">All households</SelectItem>
         {households.map((h) => (
           <SelectItem key={h.id} value={h.id}>
-            {h.name}
+            {householdLabel(h, households)}
           </SelectItem>
         ))}
       </SelectContent>

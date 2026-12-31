@@ -31,7 +31,7 @@ function statusBadge(status: Receipt["status"]) {
         </Badge>
       )
     case "done":
-      return <Badge className="bg-sun text-ink">Review</Badge>
+      return <Badge className="bg-sun text-ink">Awaiting review</Badge>
     case "approved":
       return (
         <Badge className="gap-1 bg-mint text-ink">

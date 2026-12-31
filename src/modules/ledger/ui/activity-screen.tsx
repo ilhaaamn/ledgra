@@ -54,7 +54,7 @@ export async function ActivityScreen({ scope }: { scope: FinancialScope }) {
             {household ? `${household.name} — Activity` : "Activity"}
           </h1>
           <p className="text-muted-foreground text-sm">
-            {household ? `Transactions for ${household.name}.` : "Every income and expense you log."}
+            {household ? `Transaction history for ${household.name}.` : "Transaction history across your households."}
           </p>
         </div>
         <div className="hidden md:block">

@@ -1,5 +1,6 @@
+import type { ActivityParams } from "@/modules/ledger/activity"
 import { ActivityScreen } from "@/modules/ledger/ui/activity-screen"
 
-export default function TransactionsPage() {
-  return <ActivityScreen scope={{ kind: "all" }} />
+export default async function TransactionsPage({ searchParams }: { searchParams: Promise<ActivityParams> }) {
+  return <ActivityScreen params={await searchParams} scope={{ kind: "all" }} />
 }

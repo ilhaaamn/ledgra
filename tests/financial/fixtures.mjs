@@ -526,6 +526,9 @@ assert.equal((await categories()).find(e => e.name === "Housing").monthly_limit_
 assert.deepEqual(await cash(), beforeStarter)
 console.log("Starter overlap, replay, collisions, scope and cash invariants passed")
 
+const { checkActivity } = await import("../../src/modules/ledger/tests/activity.mjs")
+await checkActivity({ a, b, shared, walletA, walletB, envelope, dates, money, insert, result })
+
 if (demo) {
   await demo.prompt("reset")
   demo.close()

@@ -68,13 +68,29 @@ export async function activityReferences(scope: FinancialScope) {
 }
 
 export async function searchActivity(scope: FinancialScope, params: ActivityParams) {
+  const read = await activityReader(scope)
+  return read(params)
+}
+
+// Resolve request cookies and the allowed ledgers before a download starts.
+// Later pages reuse that upper bound and still run under the viewer's RLS.
+export async function activityReader(scope: FinancialScope) {
+  const { supabase } = await requireUser()
+  const allowed = await resolveScope(scope)
+  return (params: ActivityParams) => readPage(supabase, allowed, params)
+}
+
+async function readPage(
+  supabase: Awaited<ReturnType<typeof requireUser>>["supabase"],
+  allowed: Ledger[],
+  params: ActivityParams,
+) {
   const parsed = schema.safeParse(Object.fromEntries(
     Object.entries(params).filter(([, value]) => value !== "" && value !== undefined)
   ))
   if (!parsed.success) return null
   const f = parsed.data
-  const { supabase } = await requireUser()
-  const ledgers = (await resolveScope(scope)).filter(h => !f.household || f.household === h.id)
+  const ledgers = allowed.filter(h => !f.household || f.household === h.id)
   const ids = ledgers.map(h => h.id)
   const zones = new Map(ledgers.map(h => [h.id, h.reporting_timezone]))
   // An empty embed lets PostgREST test the related name without materializing

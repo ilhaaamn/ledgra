@@ -25,12 +25,17 @@ export async function checkActivity({ a, b, shared, walletA, walletB, envelope, 
   }
   const archived_at = "2003-01-01T00:00:00Z"
   // More matching envelope names than the standard PostgREST row cap.
-  // Only the original envelope has transactions.
+  // Write a referenced match after the first thousand unused names.
   await result(a.db.from("envelopes").insert(Array.from({ length: 1001 }, (_, i) => ({
     household_id: a.household_id, user_id: a.user_id, currency_code: "BHD",
     name: envelope.name + " archive " + i, archived_at,
   }))))
-  for (const [table, item] of [["wallets", walletA], ["envelopes", envelope]]) {
+  const last = await insert(a, "envelopes", { household_id: a.household_id, name: envelope.name + " last" })
+  const lateMatch = await insert(a, "transactions", {
+    household_id: a.household_id, type: "expense", amount_minor: 111,
+    envelope_id: last.id, occurred_at: "2003-01-01T00:00:00Z",
+  })
+  for (const [table, item] of [["wallets", walletA], ["envelopes", envelope], ["envelopes", last]]) {
     await result(a.db.from(table).update({ archived_at }).eq("id", item.id).select().single())
   }
   const references = actor => activity(actor).activityReferences
@@ -67,6 +72,8 @@ export async function checkActivity({ a, b, shared, walletA, walletB, envelope, 
       if (!params.q) assert.deepEqual(seen, expected)
       else assert.equal(new Set(seen).size, scope === all ? 310 : 155)
     }
+    const matches = await read(scope, { q: envelope.name, envelope: last.id })
+    assert.deepEqual(matches.transactions.map(t => t.id), [lateMatch.id])
     const filters = { q: 'oldest, "100%_*"', envelope: envelope.id, wallet: walletA.id,
       member: a.user_id, type: "expense", from: "2001-01-02", to: "2001-01-02", min: "12.345", max: "12.345" }
     assert.deepEqual((await read(scope, filters)).transactions.map(t => t.id), [oldest.id])

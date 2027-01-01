@@ -111,6 +111,13 @@ export async function ActivityScreen({ scope, params }: { scope: FinancialScope;
           <Link href={path} className="py-2 text-sm underline">Clear</Link>
         </div>
       </Form>
+      <form action={path + "/export"} method="post" className="flex flex-wrap items-center gap-3">
+        {Array.from(new URLSearchParams(first), ([name, value]) => (
+          <input key={name} type="hidden" name={name} value={value} />
+        ))}
+        <Button type="submit" variant="outline">Export CSV</Button>
+        <span className="text-sm text-muted-foreground">All pages using the applied filters</span>
+      </form>
       <ActivityFilters
         searching={!!first || !!filters.after}
         transactions={transactions}

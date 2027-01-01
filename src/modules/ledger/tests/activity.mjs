@@ -1,3 +1,4 @@
+import { checkExport } from "./export.mjs"
 import assert from "node:assert/strict"
 import { z } from "zod"
 import { loadLibrary } from "../../../../tests/load-library.mjs"
@@ -20,6 +21,7 @@ export async function checkActivity({ a, b, shared, walletA, walletB, envelope, 
     await result(actor.db.from("transactions").insert(Array.from({ length: 155 }, (_, i) => ({
       household_id: actor.household_id, user_id: actor.user_id, currency_code: currency,
       type: "expense", wallet_id: wallet.id, amount_minor: minor, note: "History fixture",
+      merchant: i === 0 ? '  =1+1, "test"\r\nnext' : null,
       occurred_at: i < 80 ? "2002-01-01T22:00:00.000001Z" : "2002-01-01T22:00:00.000002Z",
     }))))
   }
@@ -87,5 +89,6 @@ export async function checkActivity({ a, b, shared, walletA, walletB, envelope, 
   assert.equal((await search(b)(all, { q: "Oldest", household: a.household_id })).transactions.length, 0)
   await assert.rejects(search(b)(selected, {}))
   assert.equal(await read(all, { after: "invalid" }), null)
+  await checkExport({ a, b, shared, activity, money, dates, result, selected, all, oldest })
   console.log("Activity traversal, filters, oldest links and isolation passed")
 }

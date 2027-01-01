@@ -89,6 +89,22 @@ export type Wallet = {
   archived_at: string | null
 }
 
+export type WalletTransfer = {
+  request_id: string
+  source_id: string
+  destination_id: string
+  currency_code: string
+  amount_minor: number
+  posted_at: string
+  reversed_at: string | null
+}
+
+export type TransferState = {
+  enabled: boolean
+  net: Record<string, string>
+  history: WalletTransfer[]
+}
+
 export type Transaction = {
   reporting_timezone?: string
   currency_code: string | null
@@ -197,6 +213,12 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      wallet_transfer_state: { Args: Record<never, never>; Returns: TransferState }
+      post_wallet_transfer: {
+        Args: { p_request: string; p_source: string; p_destination: string; p_currency: string; p_amount: number }
+        Returns: "posted" | "reversed"
+      }
+      reverse_wallet_transfer: { Args: { p_request: string }; Returns: "reversed" }
       create_household_once: {
         Args: { p_request: string; p_name: string | null; p_currency: string | null; p_zone: string | null }
         Returns: string

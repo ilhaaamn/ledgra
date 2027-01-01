@@ -1,3 +1,4 @@
+import { Transfers } from "./transfers"
 import { MoneyHelp } from "@/components/money-help"
 import {
   Banknote,
@@ -23,7 +24,7 @@ import {
 import { Progress } from "@/components/ui/progress"
 import { decimalsFor, formatMoney } from "@/lib/money"
 import { getProfile } from "@/modules/identity/queries"
-import { getWalletsWithBalance, type WalletBalance } from "@/modules/wallets/queries"
+import { getWalletOverview, type WalletBalance } from "@/modules/wallets/queries"
 import type { WalletKind } from "@/lib/supabase/types"
 import { cn } from "@/lib/utils"
 
@@ -45,8 +46,8 @@ function formatDueDate(iso: string) {
 }
 
 export async function WalletsScreen() {
-  const [wallets, profile] = await Promise.all([
-    getWalletsWithBalance(),
+  const [{ wallets, history, enabled }, profile] = await Promise.all([
+    getWalletOverview(),
     getProfile(),
   ])
 
@@ -61,7 +62,7 @@ export async function WalletsScreen() {
             Wallets
           </h1>
           <p className="text-muted-foreground text-sm">
-            Cash, bank accounts, and credit cards you own.
+            Cash, bank accounts, and credit cards you own or share.
           </p>
         </div>
         <WalletDialog
@@ -76,6 +77,11 @@ export async function WalletsScreen() {
         />
       </div>
 
+      {(enabled || history.length > 0) && (
+        <Transfers key={profile.id} account={profile.id} enabled={enabled} history={history}
+          wallets={wallets.filter(w => w.user_id === profile.id && w.kind !== "credit_card")
+            .map(w => ({ id: w.id, name: w.name, currency: w.currency_code! }))} />
+      )}
       <MoneyHelp />
 
       {wallets.length === 0 ? (

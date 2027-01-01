@@ -329,7 +329,7 @@ export function WalletDialog({
                 name="balance"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Current balance ({currencyCode})</FormLabel>
+                    <FormLabel>Opening balance ({currencyCode})</FormLabel>
                     <FormControl>
                       <Input
                         type="number"
@@ -340,7 +340,7 @@ export function WalletDialog({
                       />
                     </FormControl>
                     <FormDescription>
-                      Opening balance. Linked transactions adjust it
+                      Linked transactions and transfers adjust the balance
                       automatically.
                     </FormDescription>
                     <FormMessage />

@@ -22,7 +22,7 @@ Omitting the wallet leaves cash unchanged. Omitting the envelope leaves Grocerie
 
 The [queries](../src/modules/) answer different questions.
 
-- **Wallet availability** uses visible linked income minus expenses across dates and households. For ordinary wallets, add that flow to the stored opening balance. Readers with different transaction visibility can get different totals.
+- **Wallet availability** uses visible linked income minus expenses across dates and households. For ordinary wallets, add that flow and the signed net of active [wallet transfers](wallet-transfers.md) to the stored opening balance. Readers with different transaction visibility can get different totals.
 - **Credit cards** use outstanding = max(0, −flow) + remaining amounts on visible active debts linked to the card. Available credit = max(0, credit limit − outstanding).
 - **Envelope spending** sums linked expenses in the selected household and period, optionally filtered by author. The start is inclusive and the end exclusive. In Home’s reporting zone, June 30 at 23:59:59.999 counts in June and July 1 at midnight counts in July. Both affect wallet flow. The [financial fixtures](../tests/financial/fixtures.mjs) exercise this boundary with additional income and expenses.
 

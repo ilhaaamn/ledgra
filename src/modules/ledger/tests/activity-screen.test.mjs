@@ -28,10 +28,11 @@ function find(element, type) {
   return React.Children.toArray(element.props.children).map(child => find(child, type)).find(Boolean)
 }
 
-test("Activity keeps the receipt opener and filters on the same scoped rows", async () => {
+test("Activity routes pass scope and off-page transaction links to the shared screen", async () => {
   const ledgers = [{ id: "a", currency_code: "BHD" }, { id: "b", currency_code: "USD" }]
   const members = [{ user_id: "user", display_name: "Member" }]
   const imports = {
+    "next/form": "form", "next/link": "a", "@/components/ui/button": { Button: "button" }, "@/components/ui/input": { Input: "input" },
     react: React, "react/jsx-runtime": jsx,
     "@/lib/money": { decimalsFor: code => code === "BHD" ? 3 : 2 },
     "@/modules/households/scope": loadLibrary("../modules/households/scope"),
@@ -40,8 +41,15 @@ test("Activity keeps the receipt opener and filters on the same scoped rows", as
       getHousehold: id => ledgers.find(h => h.id === id),
       getHouseholdMembersWithProfiles: () => members,
     },
-    "@/modules/ledger/queries": {
-      getRecentTransactions: (_, __, scope) => ledgers.filter(h => scope.kind === "all" || scope.householdId === h.id),
+    "@/modules/ledger/activity": {
+      activityReferences: () => ({
+        envelopes: [{ id: "e", name: "Previous (archived)" }],
+        wallets: [{ id: "w", name: "Closed (archived)" }],
+      }),
+      searchActivity: (scope, filters) => ({
+        transactions: ledgers.filter(h => scope.kind === "all" || scope.householdId === h.id),
+        filters, linked: { id: filters.transaction_id },
+      }),
     },
     "@/modules/budgeting/queries": { getEnvelopes: scope => [scope] },
     "@/modules/wallets/queries": { getWallets: () => [] },
@@ -53,14 +61,21 @@ test("Activity keeps the receipt opener and filters on the same scoped rows", as
   for (const scoped of [false, true]) {
     const route = scoped ? "[householdId]/" : ""
     const page = loadComponent("app/(app)/" + route + "transactions/page", imports).default
-    const screen = await page({ params: Promise.resolve(scoped ? { householdId: "a" } : {}) })
+    const screen = await page({ searchParams: Promise.resolve({ transaction_id: "oldest" }), params: Promise.resolve(scoped ? { householdId: "a" } : {}) })
     const view = await screen.type(screen.props)
     const filters = find(view, "filters")
     assert.deepEqual(filters.transactions, scoped ? [ledgers[0]] : ledgers)
-    assert.equal(find(view, "opener").transactions, filters.transactions)
-    assert.equal(filters.members, scoped ? members : undefined)
+    assert.equal(find(view, "opener").transaction.id, "oldest")
+    for (const props of [filters, find(view, "opener")]) {
+      assert.equal(props.envelopeMap.get("e"), "Previous (archived)")
+      assert.equal(props.walletMap.get("w"), "Closed (archived)")
+    }
+    for (const props of [filters, find(view, "opener"), find(view, "add")]) {
+      assert.deepEqual(props.wallets, [])
+      assert.deepEqual(props.envelopes, [scoped ? { kind: "household", householdId: "a" } : { kind: "all" }])
+    }
+    assert.equal(filters.memberMap.get("user"), "Member")
     assert.equal(filters.households, scoped ? undefined : ledgers)
-    assert.deepEqual(filters.envelopes, [scoped ? { kind: "household", householdId: "a" } : { kind: "all" }])
     assert.equal(find(view, "add").householdId, scoped ? "a" : "")
   }
 })

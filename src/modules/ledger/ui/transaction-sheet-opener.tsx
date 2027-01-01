@@ -7,7 +7,7 @@ import { TransactionDetailSheet } from "@/modules/ledger/ui/transaction-detail-s
 import type { Envelope, Transaction, Wallet } from "@/lib/supabase/types"
 
 export function TransactionSheetOpener({
-  transactions,
+  transaction,
   envelopeMap,
   walletMap,
   currencyCode,
@@ -15,7 +15,7 @@ export function TransactionSheetOpener({
   envelopes,
   wallets,
 }: {
-  transactions: Transaction[]
+  transaction: Transaction
   envelopeMap: Map<string, string>
   walletMap: Map<string, string | null>
   currencyCode: string
@@ -26,17 +26,12 @@ export function TransactionSheetOpener({
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
-  const receiptId = searchParams.get("receipt_id")
-
-  const transaction = receiptId
-    ? transactions.find((t) => t.receipt_id === receiptId) ?? null
-    : null
-
   const handleClose = useCallback(() => {
-    router.replace(pathname)
-  }, [router, pathname])
-
-  if (!transaction) return null
+    const params = new URLSearchParams(searchParams)
+    params.delete("transaction_id")
+    params.delete("receipt_id")
+    router.replace(pathname + (params.size ? "?" + params : ""), { scroll: false })
+  }, [router, pathname, searchParams])
 
   const envelopeName = transaction.envelope_id
     ? envelopeMap.get(transaction.envelope_id) ?? "Uncategorized"

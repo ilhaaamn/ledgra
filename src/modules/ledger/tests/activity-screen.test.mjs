@@ -42,6 +42,10 @@ test("Activity routes pass scope and off-page transaction links to the shared sc
       getHouseholdMembersWithProfiles: () => members,
     },
     "@/modules/ledger/activity": {
+      activityReferences: () => ({
+        envelopes: [{ id: "e", name: "Previous (archived)" }],
+        wallets: [{ id: "w", name: "Closed (archived)" }],
+      }),
       searchActivity: (scope, filters) => ({
         transactions: ledgers.filter(h => scope.kind === "all" || scope.householdId === h.id),
         filters, linked: { id: filters.transaction_id },
@@ -62,9 +66,16 @@ test("Activity routes pass scope and off-page transaction links to the shared sc
     const filters = find(view, "filters")
     assert.deepEqual(filters.transactions, scoped ? [ledgers[0]] : ledgers)
     assert.equal(find(view, "opener").transaction.id, "oldest")
+    for (const props of [filters, find(view, "opener")]) {
+      assert.equal(props.envelopeMap.get("e"), "Previous (archived)")
+      assert.equal(props.walletMap.get("w"), "Closed (archived)")
+    }
+    for (const props of [filters, find(view, "opener"), find(view, "add")]) {
+      assert.deepEqual(props.wallets, [])
+      assert.deepEqual(props.envelopes, [scoped ? { kind: "household", householdId: "a" } : { kind: "all" }])
+    }
     assert.equal(filters.memberMap.get("user"), "Member")
     assert.equal(filters.households, scoped ? undefined : ledgers)
-    assert.deepEqual(filters.envelopes, [scoped ? { kind: "household", householdId: "a" } : { kind: "all" }])
     assert.equal(find(view, "add").householdId, scoped ? "a" : "")
   }
 })

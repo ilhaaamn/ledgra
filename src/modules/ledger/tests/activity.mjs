@@ -3,9 +3,10 @@ import { z } from "zod"
 import { loadLibrary } from "../../../../tests/load-library.mjs"
 
 export async function checkActivity({ a, b, shared, walletA, walletB, envelope, dates, money, insert, result }) {
-  const search = actor => loadLibrary("../modules/ledger/activity", {
+  const activity = actor => loadLibrary("../modules/ledger/activity", {
     ...actor.modules, zod: { z }, "@/lib/dates": dates, "@/lib/money": money,
-  }).searchActivity
+  })
+  const search = actor => activity(actor).searchActivity
   const all = { kind: "all" }
   const selected = { kind: "household", householdId: a.household_id }
   const receipt = await insert(a, "receipts", { household_id: a.household_id, status: "done" })
@@ -22,6 +23,31 @@ export async function checkActivity({ a, b, shared, walletA, walletB, envelope, 
       occurred_at: i < 80 ? "2002-01-01T22:00:00.000001Z" : "2002-01-01T22:00:00.000002Z",
     }))))
   }
+  const archived_at = "2003-01-01T00:00:00Z"
+  // More matching envelope names than the standard PostgREST row cap.
+  // Only the original envelope has transactions.
+  await result(a.db.from("envelopes").insert(Array.from({ length: 1001 }, (_, i) => ({
+    household_id: a.household_id, user_id: a.user_id, currency_code: "BHD",
+    name: envelope.name + " archive " + i, archived_at,
+  }))))
+  for (const [table, item] of [["wallets", walletA], ["envelopes", envelope]]) {
+    await result(a.db.from(table).update({ archived_at }).eq("id", item.id).select().single())
+  }
+  const references = actor => activity(actor).activityReferences
+  for (const scope of [all, selected]) {
+    const options = await references(shared)(scope)
+    assert.equal(options.wallets.find(w => w.id === walletA.id)?.name, walletA.name + " (archived)")
+    assert.equal(options.envelopes.find(e => e.id === envelope.id)?.name, envelope.name + " (archived)")
+    assert.ok(!options.wallets.some(w => w.id === walletB.id))
+    assert.ok(!options.envelopes.some(e => e.name.startsWith(envelope.name + " archive ")))
+    assert.ok(!(await shared.readers.getEnvelopes(scope)).some(e => e.id === envelope.id))
+  }
+  assert.ok(!(await shared.readers.getWallets()).some(w => w.id === walletA.id))
+  const excluded = await references(b)(all)
+  assert.ok(!excluded.wallets.some(w => w.id === walletA.id))
+  assert.ok(!excluded.envelopes.some(e => e.id === envelope.id))
+  await assert.rejects(references(b)(selected))
+  console.log("Archived references isolated from write options and excluded households")
   const read = search(shared)
   for (const scope of [all, selected]) {
     let reference = shared.db.from("transactions").select("id").not("currency_code", "is", null)

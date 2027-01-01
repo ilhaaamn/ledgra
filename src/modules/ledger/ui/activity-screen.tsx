@@ -10,13 +10,14 @@ import { TransactionSheetOpener } from "@/modules/ledger/ui/transaction-sheet-op
 import { getEnvelopes } from "@/modules/budgeting/queries"
 import { getHousehold, getHouseholdMembersWithProfiles, getHouseholds } from "@/modules/households/queries"
 import { type FinancialScope, soleLedger } from "@/modules/households/scope"
-import { searchActivity, type ActivityParams } from "@/modules/ledger/activity"
+import { activityReferences, searchActivity, type ActivityParams } from "@/modules/ledger/activity"
 import { getWallets } from "@/modules/wallets/queries"
 
 export async function ActivityScreen({ scope, params }: { scope: FinancialScope; params: ActivityParams }) {
-  const [result, envelopes, wallets, households, household] =
+  const [result, history, envelopes, wallets, households, household] =
     await Promise.all([
       searchActivity(scope, params),
+      activityReferences(scope),
       getEnvelopes(scope),
       getWallets(),
       getHouseholds(),
@@ -36,16 +37,16 @@ export async function ActivityScreen({ scope, params }: { scope: FinancialScope;
     ...(!household ? [{ name: "household" as const, label: "Households", items: households }] : []),
     { name: "member", label: "Members", items: members.map(m => ({ id: m.user_id, name: m.display_name ?? m.user_id })) },
     { name: "type", label: "Types", items: [{ id: "income", name: "Income" }, { id: "expense", name: "Expense" }] },
-    { name: "envelope", label: "Envelopes", items: envelopes },
-    { name: "wallet", label: "Wallets", items: wallets },
+    { name: "envelope", label: "Envelopes", items: history.envelopes },
+    { name: "wallet", label: "Wallets", items: history.wallets },
   ] as const
 
   const defaultHouseholdId = scope.kind === "household"
     ? scope.householdId
     : soleLedger(households)?.id ?? ""
 
-  const envelopeMap = new Map(envelopes.map((e) => [e.id, e.name]))
-  const walletMap = new Map(wallets.map((w) => [w.id, w.name]))
+  const envelopeMap = new Map(history.envelopes.map((e) => [e.id, e.name]))
+  const walletMap = new Map(history.wallets.map((w) => [w.id, w.name]))
   const householdMap = new Map(households.map((h) => [h.id, h.name]))
   const memberMap = new Map(members.map((m) => [m.user_id, m.display_name ?? "Unknown"]))
   const currencyCode = households.find(h => h.id === defaultHouseholdId)?.currency_code ?? ""

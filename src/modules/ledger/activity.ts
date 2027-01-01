@@ -1,3 +1,4 @@
+import type { Transaction } from "@/lib/supabase/types"
 import { z } from "zod"
 import { calendarRange } from "@/lib/dates"
 import { decimalsFor } from "@/lib/money"
@@ -38,6 +39,34 @@ function ledgerClause(h: Ledger, f: Filters) {
   return `and(${parts.join(",")})`
 }
 
+// History only. RLS must allow both the reference and a transaction in scope.
+// Keep the active lists used for posting and conversion separate.
+export async function activityReferences(scope: FinancialScope) {
+  const { supabase } = await requireUser()
+  const ids = (await resolveScope(scope)).map(h => h.id)
+  async function options(table: "envelopes" | "wallets") {
+    const items: { id: string; name: string }[] = []
+    if (!ids.length) return items
+    // Advance until empty even if PostgREST caps the response below our limit.
+    for (;;) {
+      let query = supabase.from(table).select("id,name,archived_at,transactions!inner()")
+        .in("transactions.household_id", ids).not("transactions.currency_code", "is", null)
+        .order("id").limit(500)
+      const last = items.at(-1)
+      if (last) query = query.gt("id", last.id)
+      const { data, error } = await query
+      if (error) throw new Error("Could not load transaction filters.")
+      if (!data.length) return items.sort((a, b) => a.name.localeCompare(b.name))
+      for (const { id, name, archived_at } of data) {
+        items.push({ id, name: archived_at ? name + " (archived)" : name })
+      }
+    }
+  }
+
+  const [envelopes, wallets] = await Promise.all([options("envelopes"), options("wallets")])
+  return { envelopes, wallets }
+}
+
 export async function searchActivity(scope: FinancialScope, params: ActivityParams) {
   const parsed = schema.safeParse(Object.fromEntries(
     Object.entries(params).filter(([, value]) => value !== "" && value !== undefined)
@@ -48,13 +77,15 @@ export async function searchActivity(scope: FinancialScope, params: ActivityPara
   const ledgers = (await resolveScope(scope)).filter(h => !f.household || f.household === h.id)
   const ids = ledgers.map(h => h.id)
   const zones = new Map(ledgers.map(h => [h.id, h.reporting_timezone]))
-  const base = () => supabase.from("transactions").select("*")
+  // An empty embed lets PostgREST test the related name without materializing
+  // a capped list of matching envelope IDs or interpolating it into the URL.
+  const base = () => supabase.from("transactions").select("*,matched:envelopes()")
     .not("currency_code", "is", null).in("household_id", ids)
     .order("occurred_at", { ascending: false }).order("id", { ascending: false })
 
   async function read(query: ReturnType<typeof base>) {
     if (!ids.length) return []
-    const { data, error } = await query
+    const { data, error } = await query.overrideTypes<Transaction[], { merge: false }>()
     if (error) throw new Error("Could not load transaction history.")
     return data.map(t => ({ ...t, reporting_timezone: zones.get(t.household_id) }))
   }
@@ -68,13 +99,9 @@ export async function searchActivity(scope: FinancialScope, params: ActivityPara
   if (f.q?.trim() && ids.length) {
     // PostgreSQL's ***= treats the remainder as literal text. Quote for PostgREST too.
     const literal = "***=" + f.q.trim()
-    const { data, error } = await supabase.from("envelopes").select("id")
-      .in("household_id", ids).filter("name", "imatch", literal)
-    if (error) throw new Error("Could not search envelopes.")
     const pattern = JSON.stringify(literal)
-    const terms = [`merchant.imatch.${pattern}`, `note.imatch.${pattern}`]
-    if (data.length) terms.push(`envelope_id.in.(${data.map(e => e.id).join(",")})`)
-    query = query.or(terms.join(","))
+    query = query.filter("matched.name", "imatch", literal)
+      .or(`merchant.imatch.${pattern},note.imatch.${pattern},matched.not.is.null`)
   }
   // Keep the database timestamp intact, including microseconds.
   if (f.at && f.after) query = query.or(`occurred_at.lt.${f.at},and(occurred_at.eq.${f.at},id.lt.${f.after})`)

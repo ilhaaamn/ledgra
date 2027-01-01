@@ -1,6 +1,6 @@
 import type { readForm } from "./rules"
 import { creditCardDueDate } from "@/lib/dates"
-import type { Debt, Transaction, Wallet } from "@/lib/supabase/types"
+import type { Debt, Wallet } from "@/lib/supabase/types"
 import { requireUser } from "@/modules/identity/queries"
 
 type Client = Awaited<ReturnType<typeof requireUser>>["supabase"]
@@ -33,18 +33,51 @@ export type WalletBalance = Wallet & {
 }
 
 export async function getWalletsWithBalance(): Promise<WalletBalance[]> {
+  return (await getWalletOverview()).wallets
+}
+
+// Transfer totals cover the whole journal. Include every visible ordinary
+// posting as well, even when PostgREST caps responses below the requested size.
+async function walletFlows(supabase: Client) {
+  const flowByWallet = new Map<string, bigint>()
+  const lastChargeByWallet = new Map<string, string>()
+  let after: string | undefined
+  for (;;) {
+    let query = supabase.from("transactions")
+      .select("id, wallet_id, amount_minor, type, occurred_at")
+      .not("currency_code", "is", null).not("wallet_id", "is", null)
+      .order("id").limit(1000)
+    if (after) query = query.gt("id", after)
+    const { data, error } = await query
+    if (error) throw new Error("Could not load data.")
+    if (!data.length) return { flowByWallet, lastChargeByWallet }
+    for (const t of data) {
+      if (!t.wallet_id) continue
+      const signed = t.type === "income" ? t.amount_minor : -t.amount_minor
+      flowByWallet.set(t.wallet_id, (flowByWallet.get(t.wallet_id) ?? BigInt(0)) + BigInt(signed))
+      if (t.type === "expense") {
+        const prev = lastChargeByWallet.get(t.wallet_id)
+        if (!prev || t.occurred_at > prev) lastChargeByWallet.set(t.wallet_id, t.occurred_at)
+      }
+    }
+    after = data[data.length - 1].id
+  }
+}
+
+export async function getWalletOverview() {
   const { supabase } = await requireUser()
-  const [{ data: wallets, error: walletsError }, { data: txns, error: txnsError }, { data: debts, error: debtsError }] = await Promise.all([
+  const [
+    { data: state, error: stateError }, { data: wallets, error: walletsError },
+    { flowByWallet, lastChargeByWallet }, { data: debts, error: debtsError },
+  ] = await Promise.all([
+    supabase.rpc("wallet_transfer_state"),
     supabase
       .from("wallets")
       .select("*")
       .not("currency_code", "is", null)
       .is("archived_at", null)
       .order("created_at", { ascending: true }),
-    supabase
-      .from("transactions")
-      .select("wallet_id, amount_minor, type, occurred_at")
-      .not("currency_code", "is", null),
+    walletFlows(supabase),
     supabase
       .from("debts")
       .select("wallet_id, remaining_minor")
@@ -52,23 +85,7 @@ export async function getWalletsWithBalance(): Promise<WalletBalance[]> {
       .not("wallet_id", "is", null)
       .is("archived_at", null),
   ])
-  if (walletsError || txnsError || debtsError) throw new Error("Could not load data.")
-
-  const flowByWallet = new Map<string, number>()
-  const lastChargeByWallet = new Map<string, string>()
-  for (const t of (txns ?? []) as Pick<
-    Transaction,
-    "wallet_id" | "amount_minor" | "type" | "occurred_at"
-  >[]) {
-    if (!t.wallet_id) continue
-    const signed = t.type === "income" ? t.amount_minor : -t.amount_minor
-    flowByWallet.set(t.wallet_id, (flowByWallet.get(t.wallet_id) ?? 0) + signed)
-    if (t.type === "expense") {
-      const prev = lastChargeByWallet.get(t.wallet_id)
-      if (!prev || t.occurred_at > prev)
-        lastChargeByWallet.set(t.wallet_id, t.occurred_at)
-    }
-  }
+  if (stateError || !state || walletsError || debtsError) throw new Error("Could not load data.")
 
   const debtByWallet = new Map<string, number>()
   for (const d of (debts ?? []) as Pick<Debt, "wallet_id" | "remaining_minor">[]) {
@@ -79,12 +96,12 @@ export async function getWalletsWithBalance(): Promise<WalletBalance[]> {
     )
   }
 
-  return ((wallets ?? []) as Wallet[]).map((w) => {
-    const flow = flowByWallet.get(w.id) ?? 0
+  const balances = ((wallets ?? []) as Wallet[]).map((w) => {
+    const flow = flowByWallet.get(w.id) ?? BigInt(0)
 
     if (w.kind === "credit_card") {
       const debtAmount = debtByWallet.get(w.id) ?? 0
-      const outstanding_minor = Math.max(0, -flow) + debtAmount
+      const outstanding_minor = Math.max(0, -Number(flow)) + debtAmount
       const available_minor = Math.max(0, w.credit_limit_minor - outstanding_minor)
       let due_date: string | null = null
       if (outstanding_minor > 0 && w.statement_day && w.due_day) {
@@ -98,13 +115,17 @@ export async function getWalletsWithBalance(): Promise<WalletBalance[]> {
       return { ...w, outstanding_minor, available_minor, due_date }
     }
 
+    // Net comes back as digits so a database sum cannot silently round in JSON.
+    const available = Number(BigInt(w.balance_minor) + flow + BigInt(state.net[w.id] ?? "0"))
+    if (!Number.isSafeInteger(available)) throw new Error("Wallet balance exceeds supported precision.")
     return {
       ...w,
       outstanding_minor: 0,
-      available_minor: w.balance_minor + flow,
+      available_minor: available,
       due_date: null,
     }
   })
+  return { wallets: balances, history: state.history, enabled: state.enabled }
 }
 
 export function insertWallet(supabase: Client, userId: string, code: string, values: Values, id?: string) {

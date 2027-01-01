@@ -36,7 +36,8 @@ See the [read policies](../supabase/migrations/20260619000000_households.sql), [
 
 Follow the [financial rules](financial-rules.md) to calculate the effect of one entry. Compare the [active types](../src/lib/supabase/types.ts) and [receipt approval](../src/app/%28app%29/receipts/actions.ts).
 
+A [wallet transfer](wallet-transfers.md) links two wallets owned by one user. One private record supplies both balance changes. The ordinary transaction types remain income and expense. Posting requires a separate release after migration and reader deployment.
+
 ## Proposed concepts
 
-- A **transfer** would move money between two authorized wallets without counting either side as income or spending. The current transaction types are income and expense. Linked transfer posting and reversal remain open in [Task 5.2](../IMPLEMENTATION-ROADMAP.md#phase-5--complete-everyday-money-management).
 - A **savings goal** would track progress toward a target by a deadline. Whether contributions earmark funds or move them between wallets is undecided in [Task 6.5](../IMPLEMENTATION-ROADMAP.md#phase-6--add-planning-and-shared-finance-tools).

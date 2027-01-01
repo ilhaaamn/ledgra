@@ -32,7 +32,7 @@ test("Activity routes pass scope and off-page transaction links to the shared sc
   const ledgers = [{ id: "a", currency_code: "BHD" }, { id: "b", currency_code: "USD" }]
   const members = [{ user_id: "user", display_name: "Member" }]
   const imports = {
-    "next/link": "a", "@/components/ui/button": { Button: "button" }, "@/components/ui/input": { Input: "input" },
+    "next/form": "form", "next/link": "a", "@/components/ui/button": { Button: "button" }, "@/components/ui/input": { Input: "input" },
     react: React, "react/jsx-runtime": jsx,
     "@/lib/money": { decimalsFor: code => code === "BHD" ? 3 : 2 },
     "@/modules/households/scope": loadLibrary("../modules/households/scope"),

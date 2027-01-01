@@ -1,3 +1,4 @@
+import Form from "next/form"
 import { decimalsFor } from "@/lib/money"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -20,7 +21,6 @@ export async function ActivityScreen({ scope, params }: { scope: FinancialScope;
       getWallets(),
       getHouseholds(),
       scope.kind === "household" ? getHousehold(scope.householdId) : null,
-
     ])
 
   if (scope.kind === "household" && !household) return null
@@ -33,7 +33,7 @@ export async function ActivityScreen({ scope, params }: { scope: FinancialScope;
     .map(h => getHouseholdMembersWithProfiles(h.id)))
   const members = [...new Map(groups.flat().map(m => [m.user_id, m])).values()]
   const options = [
-    ...(!household ? [{ name: "household", label: "Households", items: households }] : []),
+    ...(!household ? [{ name: "household" as const, label: "Households", items: households }] : []),
     { name: "member", label: "Members", items: members.map(m => ({ id: m.user_id, name: m.display_name ?? m.user_id })) },
     { name: "type", label: "Types", items: [{ id: "income", name: "Income" }, { id: "expense", name: "Expense" }] },
     { name: "envelope", label: "Envelopes", items: envelopes },
@@ -64,7 +64,7 @@ export async function ActivityScreen({ scope, params }: { scope: FinancialScope;
           currencyCode={currencyCode}
           decimals={decimals}
         />
-       ) : (filters.transaction_id || filters.receipt_id) && <p role="status">Transaction unavailable.</p>}
+      ) : (filters.transaction_id || filters.receipt_id) && <p role="status">Transaction unavailable.</p>}
       <div className="flex items-center justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-3xl font-extrabold tracking-tighter sm:text-4xl">
@@ -87,12 +87,12 @@ export async function ActivityScreen({ scope, params }: { scope: FinancialScope;
         </div>
       </div>
 
-      <form key={first} action={path} method="get" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <Form key={first} action={path} autoComplete="off" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Input name="q" aria-label="Search transactions" placeholder="Merchant, note or envelope" maxLength={160}
           defaultValue={filters.q} className="col-span-2" />
         {options.map(({ name, label, items }) => (
           <select className="bg-background min-w-0 rounded-lg border px-2 text-sm h-9" key={name}
-            name={name} aria-label={label} defaultValue={filters[name as keyof typeof filters] ?? ""}>
+            name={name} aria-label={label} defaultValue={filters[name] ?? ""}>
             <option value="">All {label.toLowerCase()}</option>
             {items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
@@ -105,11 +105,11 @@ export async function ActivityScreen({ scope, params }: { scope: FinancialScope;
               step={date ? undefined : "0.001"} defaultValue={filters[name]} />
           </label>
         })}
-        <div className="flex items-end gap-3">
+        <div className="col-span-2 flex items-end gap-3 sm:col-span-1">
           <Button type="submit">Search</Button>
           <Link href={path} className="py-2 text-sm underline">Clear</Link>
         </div>
-      </form>
+      </Form>
       <ActivityFilters
         searching={!!first || !!filters.after}
         transactions={transactions}

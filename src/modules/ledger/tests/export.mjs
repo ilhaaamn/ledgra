@@ -39,7 +39,7 @@ export async function checkExport({ a, b, shared, activity, money, dates, result
     assert.match(response.headers.get("content-disposition"), /attachment/)
     assert.match(response.headers.get("cache-control"), /no-store/)
     const rows = records(await response.text())
-    let query = actor.db.from("transactions").select("id,currency_code,amount_minor")
+    let query = actor.db.from("transactions").select("id,currency_code,amount_minor,merchant")
       .eq("note", filters.q).order("occurred_at", { ascending: false }).order("id", { ascending: false })
     if (scope === selected) query = query.eq("household_id", a.household_id)
     const expected = await result(query)
@@ -51,10 +51,10 @@ export async function checkExport({ a, b, shared, activity, money, dates, result
       assert.equal(group.length, source.length)
       assert.equal(group.reduce((sum, row) => sum + Number(row[9]), 0),
         source.reduce((sum, t) => sum + t.amount_minor, 0))
-      for (const row of group) {
+      for (const [index, row] of group.entries()) {
         assert.equal(row[8], code === "USD" ? "12.34" : "12.340")
         assert.equal(row[1], code === "USD" ? "2002-01-01" : "2002-01-02")
-        assert.equal(row[10], row[2].endsWith("000001+00:00") && row[10] ? "'  =1+1, \"test\"\r\nnext" : "")
+        assert.equal(row[10], source[index].merchant ? "'" + source[index].merchant : "")
         if (actor === shared) assert.equal(row[13], code === "BHD" ? "Shared (archived)" : "Unavailable")
       }
     }

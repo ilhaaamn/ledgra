@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
 import { ArrowRightLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -16,12 +17,18 @@ export function Transfers({ account, enabled, history, wallets }: {
   history: WalletTransfer[]
   wallets: Option[]
 }) {
+  const router = useRouter()
   const [pending, start] = useTransition()
   const [source, setSource] = useState("")
   const [message, setMessage] = useState("")
   const [confirming, setConfirming] = useState("")
   const from = wallets.find(w => w.id === source)
-  const name = (id: string) => wallets.find(w => w.id === id)?.name ?? "Removed wallet"
+  function name(id: string) {
+    const wallet = wallets.find(w => w.id === id)
+    if (!wallet) return "Removed wallet"
+    const duplicate = wallets.some(w => w.id !== id && w.currency === wallet.currency && w.name === wallet.name)
+    return duplicate ? wallet.name + " · " + id.slice(-8) : wallet.name
+  }
   const choices = wallets.filter(w => wallets.some(other => other.id !== w.id && other.currency === w.currency))
   const storageKey = "wallet-transfer:" + account
 
@@ -47,6 +54,7 @@ export function Transfers({ account, enabled, history, wallets }: {
         const result = await postTransfer(account, key, from.id, to, from.currency, amount)
         if (result.error) return setMessage(result.error)
         sessionStorage.removeItem(storageKey)
+        router.refresh()
         form.reset()
         setSource("")
         setMessage(result.status === "reversed" ? "Already reversed." : "Transfer recorded.")
@@ -61,6 +69,7 @@ export function Transfers({ account, enabled, history, wallets }: {
     start(async () => {
       try {
         if (await reverseTransfer(account, id)) {
+          router.refresh()
           setConfirming("")
           setMessage("Transfer reversed.")
           return
@@ -90,7 +99,7 @@ export function Transfers({ account, enabled, history, wallets }: {
               <select required className="h-10 min-w-0 rounded-lg border bg-background px-2"
                 value={source} onChange={e => setSource(e.target.value)}>
                 <option value="">Choose wallet</option>
-                {choices.map(w => <option key={w.id} value={w.id}>{w.name} ({w.currency})</option>)}
+                {choices.map(w => <option key={w.id} value={w.id}>{name(w.id)} ({w.currency})</option>)}
               </select>
             </label>
             <label className="grid min-w-0 gap-1">To
@@ -98,7 +107,7 @@ export function Transfers({ account, enabled, history, wallets }: {
                 className="h-10 min-w-0 rounded-lg border bg-background px-2">
                 <option value="">Choose wallet</option>
                 {choices.filter(w => w.id !== source && w.currency === from?.currency)
-                  .map(w => <option key={w.id} value={w.id}>{w.name} ({w.currency})</option>)}
+                  .map(w => <option key={w.id} value={w.id}>{name(w.id)} ({w.currency})</option>)}
               </select>
             </label>
             <label className="grid min-w-0 gap-1">Amount {from?.currency}

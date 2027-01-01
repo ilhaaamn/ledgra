@@ -18,7 +18,8 @@ export async function postTransfer(account: string, request: string, from: strin
     p_request: request, p_source: from, p_destination: to, p_currency: code, p_amount: minor,
   })
   if (error || !data) return { error: "Transfer unconfirmed. Check history before changing the details or retry the same transfer." }
-  revalidatePath("/", "layout")
+  revalidatePath("/wallets")
+  revalidatePath("/[householdId]/wallets", "page")
   return { status: data }
 }
 
@@ -27,6 +28,7 @@ export async function reverseTransfer(account: string, request: string) {
   if (user.id !== account) return false
   const { data, error } = await supabase.rpc("reverse_wallet_transfer", { p_request: request })
   if (error || data !== "reversed") return false
-  revalidatePath("/", "layout")
+  revalidatePath("/wallets")
+  revalidatePath("/[householdId]/wallets", "page")
   return true
 }

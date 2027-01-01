@@ -40,6 +40,15 @@ export async function checkTransfers({ a, b, shared, money, spending, budget, in
   await denied(post())
   operation("release")
   assert.equal((await overview()).enabled, true)
+  transactionAccess(`do $$ begin
+    if exists (
+      select from unnest(array['anon','authenticated','service_role']) roles(r)
+      where has_table_privilege(r, 'private.wallet_transfers', 'select,insert,update,delete')
+        or has_function_privilege(r, 'public.post_wallet_transfer(uuid,uuid,uuid,text,bigint)', 'execute') <> (r = 'authenticated')
+        or has_function_privilege(r, 'public.reverse_wallet_transfer(uuid)', 'execute') <> (r = 'authenticated')
+        or has_function_privilege(r, 'public.wallet_transfer_state()', 'execute') <> (r = 'authenticated')
+    ) then raise exception 'Unexpected transfer privileges'; end if;
+  end $$;`)
   const before = await reports()
   const other = await result(shared.db.from("wallets").select("id").eq("user_id", shared.user_id)
     .eq("currency_code", "BHD").is("archived_at", null).limit(1))
@@ -109,6 +118,9 @@ export async function checkTransfers({ a, b, shared, money, spending, budget, in
   assert.equal(amount(await overview(), usdCash), 1234)
   assert.ok(await actions.reverseTransfer(a.user_id, key))
   assert.equal(amount(await overview(), usdCash), 0)
+  await result(a.db.from("wallets").delete().eq("id", usdCash.id).select().single())
+  assert.equal((await dollars("12.34")).status, "reversed")
+  assert.equal(amount(await overview(), usd), 9000)
   console.log("Transfers: 500+50 to 400+150, retries, reversal, gates, authorization, reports and assistant passed")
 }
 

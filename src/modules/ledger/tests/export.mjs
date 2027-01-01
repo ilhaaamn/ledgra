@@ -22,14 +22,25 @@ function records(text) {
 }
 
 export async function checkExport({ a, b, shared, activity, money, dates, result, selected, all, oldest }) {
-  function download(actor, scope, filters) {
+  async function download(actor, scope, filters) {
+    // Next.js request cookies are unavailable once the handler returns.
+    let inRequest = true
+    const identity = "@/modules/identity/queries"
+    const reader = activity({ modules: { ...actor.modules, [identity]: {
+      requireUser() {
+        assert.ok(inRequest, "Stream attempted to reopen the request session")
+        return actor.modules[identity].requireUser()
+      },
+    } } })
     const { exportActivity } = loadLibrary("../modules/ledger/export", {
-      ...actor.modules, "./activity": activity(actor), "./csv": loadLibrary("../modules/ledger/csv"),
+      ...actor.modules, "./activity": reader, "./csv": loadLibrary("../modules/ledger/csv"),
       "@/lib/money": money, "@/lib/dates": dates,
     })
-    return exportActivity(new Request("http://localhost/transactions/export", {
+    const response = await exportActivity(new Request("http://localhost/transactions/export", {
       method: "POST", body: new URLSearchParams(filters),
     }), scope)
+    inRequest = false
+    return response
   }
   const filters = { q: "History fixture", type: "expense", min: "12.34", max: "12.340" }
   const cursor = (await activity(shared).searchActivity(all, filters)).next

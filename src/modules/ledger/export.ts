@@ -3,7 +3,7 @@ import { decimalAmount, decimalsFor } from "@/lib/money"
 import type { Transaction } from "@/lib/supabase/types"
 import { getHouseholds, getHouseholdMembersWithProfiles } from "@/modules/households/queries"
 import type { FinancialScope } from "@/modules/households/scope"
-import { activityReferences, searchActivity } from "./activity"
+import { activityReader, activityReferences } from "./activity"
 import { csvRow } from "./csv"
 
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }
@@ -27,7 +27,8 @@ export async function exportActivity(request: Request, scope: FinancialScope) {
   if (scope.kind === "household" && !ledgers.length) {
     return new Response("Activity unavailable.", { status: 404, headers })
   }
-  const first = await searchActivity(scope, params)
+  const read = await activityReader(scope)
+  const first = await read(params)
   if (!first || Object.keys(params).some(key => !Object.hasOwn(first.filters, key))) return invalid()
 
   const included = ledgers.filter(h => !first.filters.household || first.filters.household === h.id)
@@ -66,7 +67,7 @@ export async function exportActivity(request: Request, scope: FinancialScope) {
     },
     async pull(controller) {
       if (!next) return controller.close()
-      const page = await searchActivity(scope, Object.fromEntries(new URLSearchParams(next)))
+      const page = await read(Object.fromEntries(new URLSearchParams(next)))
       if (!page) throw new Error("Invalid continuation.")
       next = page.next
       controller.enqueue(encoder.encode(page.transactions.map(row).join("")))
